@@ -45,6 +45,15 @@ Click on the image below to watch a demo video:
    ```
 
 3. Install dependencies:
+
+   On Raspberry Pi OS / Debian, first install the OpenJPEG system library. Pillow needs it at runtime; without it, importing Pillow fails because its C extension (`_imaging`) cannot load `libopenjp2.so.7`:
+
+   ```bash
+   sudo apt install -y libopenjp2-7
+   ```
+
+   Then install the Python packages:
+
    ```bash
    pip install -r requirements.txt
    ```
