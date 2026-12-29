@@ -1,7 +1,7 @@
 # MAX7219 LED Matrix MQTT Display
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Python 3](https://img.shields.io/badge/python-3.6+-blue.svg)](https://www.python.org/downloads/)
+[![Python 3.13](https://img.shields.io/badge/python-3.13-blue.svg)](https://www.python.org/downloads/)
 [![MQTT](https://img.shields.io/badge/MQTT-enabled-brightgreen.svg)](https://mqtt.org/)
 
 A Raspberry Pi project that shows the current time and visualizes MQTT events on an 8x MAX7219 LED matrix display. 
@@ -37,7 +37,7 @@ Click on the image below to watch a demo video:
    cd max7219-led-matrix-clock-mqtt-display
    ```
 
-2. Create and activate a Python virtual environment. (I'm still using Python 3.7, but newer versions should work as well.):
+2. Create and activate a Python virtual environment (the project runs on Python 3.13, and the versions pinned in `requirements.txt` are chosen for it):
 
    ```bash
    python3 -m venv venv
