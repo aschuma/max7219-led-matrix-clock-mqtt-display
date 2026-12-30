@@ -1,11 +1,15 @@
 """Shared types and helpers for the effects.
 
-Every effect is a transition from image `old` to image `new` on a surface
-(`Surface`). Effects only know the surface, never the device: that lets
-them run in zones later and be tested without hardware."""
+Every effect is a transition from image `old` to image `new` on a canvas.
+An effect is a generator: it yields one `Step` per frame and never draws
+or sleeps itself. Whoever runs it decides when the next step is due:
+`Display.play()` blocks, `engine.Animator` advances one step per tick.
+That lets effects run side by side in zones and be tested without
+hardware."""
 from __future__ import annotations
 
-from typing import Callable, Iterable, Protocol, Tuple
+from dataclasses import dataclass
+from typing import Callable, Iterable, Iterator, Optional, Protocol, Tuple
 
 from PIL import Image
 
@@ -13,23 +17,37 @@ Img = Image.Image
 Rect = Tuple[int, int, int, int]  # (left, top, right, bottom)
 
 
-class Surface(Protocol):
-    """What an effect needs from its output surface."""
+class Canvas(Protocol):
+    """What an effect needs to know about the area it animates."""
     W: int
     H: int
     contrast: int  # base brightness that fade returns to
 
     def blank(self) -> Img: ...
-    def show(self, img: Img) -> None: ...
-    def wait(self, seconds: float) -> None: ...
-    def frame(self, img: Img, delay: float) -> None: ...
-    def set_contrast(self, level: int) -> None: ...
 
 
-Effect = Callable[[Surface, Img, Img, float], None]
+# Old name from phase 0
+Surface = Canvas
 
 
-def mask_from(d: Surface, rects: Iterable[Rect]) -> Img:
+@dataclass(frozen=True)
+class Step:
+    """One frame of an effect.
+
+    image:    image to show, or None to keep the current one
+    delay:    base delay in seconds until the next step (scaled by speed)
+    contrast: brightness to set after showing the image, or None
+    """
+    image: Optional[Img] = None
+    delay: float = 0.0
+    contrast: Optional[int] = None
+
+
+Steps = Iterator[Step]
+Effect = Callable[[Canvas, Img, Img, float], Steps]
+
+
+def mask_from(d: Canvas, rects: Iterable[Rect]) -> Img:
     m = Image.new("1", (d.W, d.H), 0)
     for r in rects:
         m.paste(1, r)

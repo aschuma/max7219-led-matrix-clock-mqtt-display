@@ -113,6 +113,22 @@ Run the demo on the display:
 python -m ledfx.demo --effects wipe dissolve slice
 ```
 
+Use it without blocking, for example next to the clock or from an MQTT callback. Messages wait in a queue and never interrupt each other:
+
+```python
+from ledfx import Animator, Message
+
+anim = Animator(device)                      # a luma max7219 device
+anim.post(Message("Hello", effect_in="wipe", effect_out="scroll_up"))
+
+while True:
+    anim.tick()              # returns at once; advances due animations
+    # ... other work, e.g. update the clock ...
+    anim.wait_for_work(0.05) # sleeps until the next frame is due
+```
+
+`post()` is safe to call from other threads (e.g. paho-mqtt callbacks); call `tick()` from one thread only.
+
 Without hardware, write one animated GIF per effect (runs instantly, frame timings match the hardware):
 
 ```bash

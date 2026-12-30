@@ -49,3 +49,13 @@ def test_display_sequence_steps():
     assert out.getbbox() is None
     assert len(dev.images) == 3      # blank->A, A->B, B->blank
     assert clock.now == 1.0          # two pauses
+
+
+def test_old_effect_functions_still_run_immediately():
+    d, dev, _ = make_display()
+    new = d.render("Hi")
+    led_effects.wipe(d, d.blank(), new)
+    assert len(dev.images) == 65
+    assert dev.images[-1].tobytes() == new.tobytes()
+    led_effects2.EFFECTS["dissolve"](d, new, d.blank())
+    assert dev.images[-1].getbbox() is None

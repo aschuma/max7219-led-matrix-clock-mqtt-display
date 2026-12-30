@@ -56,6 +56,9 @@ Suggested order: **0 → 7 → 1 → 2 → 3 → 4 → 9 → 5 → 8 → 6**.
 
 ## Phase 1: Non-blocking animation engine
 
+> **Status: done (2026-12-30).** Effects are generators of `Step(image, delay, contrast)` and never draw or sleep themselves. `Display.play()` runs them blocking; `ledfx/engine.py` has `Message`, `Zone` (state machine `IDLE → IN → PAUSE → OUT`, first-in-first-out queue, max 10, drops the oldest waiting message, optional `drop_duplicates`) and `Animator` (`post()` thread-safe, `tick()` never sleeps and sends the display once per tick, `next_deadline()`, `wait_for_work()`, `run_until_done()`). `display_text`/`display_sequence` now run on the engine; frames and timing are unchanged (tested against the old implementation). Old wrappers keep blocking effect functions via `blocking()`.
+> Notes: for now the Animator has exactly one zone covering the display (zones come in phase 2). `post()` validates effect names, so typos fail at once instead of in the loop. `scroll_text` stays a blocking marquee (`marquee()` steps); long text in messages is phase 3.
+
 **Goal:** Parola's `displayAnimate()` model. One loop calls `animator.tick()` as often as it can. The call returns at once and moves an animation forward only when its next frame is due. The clock keeps updating and MQTT messages can arrive while an animation runs.
 
 1. **Turn effects into generators.** Instead of calling `d.frame()` themselves, effects yield frames:

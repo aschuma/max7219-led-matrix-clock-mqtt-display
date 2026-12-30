@@ -13,6 +13,19 @@ from ledfx import *  # noqa: F401,F403  (keep offering the old API)
 from ledfx import ANIMATION_SPEED
 from ledfx.demo import main as _demo_main
 
+# In ledfx, effect functions are generators (phase 1). The old API ran them
+# at once, so the effect functions and EFFECTS here are blocking versions.
+import ledfx.effects as _fx  # noqa: E402
+
+for _name in ["print_", "wipe", "wipe_right_to_left", "wipe_up", "wipe_down",
+              "wipe_cursor", "wipe_cursor_down", "opening", "closing",
+              "scroll_left", "scroll_right", "scroll_up", "scroll_down",
+              "mesh", "blinds", "dissolve", "random_dots", "fade", "checker",
+              "interlace", "slice_", "push_left", "push_right", "push_up",
+              "push_down", "scan_horiz", "scan_vert"]:
+    globals()[_name] = _fx.blocking(getattr(_fx, _name))
+EFFECTS = {_n: _fx.blocking(_e) for _n, _e in _fx.EFFECTS.items()}
+
 
 def main() -> None:
     _demo_main(default_speed=ANIMATION_SPEED, default_mode="single")

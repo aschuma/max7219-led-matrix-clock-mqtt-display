@@ -1,16 +1,18 @@
-"""Display: ties a luma device to a text renderer and frame timing.
+"""Display: ties a luma device to a text renderer and frame timing, and
+plays effect steps in blocking mode.
 
-Effects only use the surface interface (`Surface` in effects/base.py) and
-never touch the device directly."""
+Effects only yield steps (effects/base.py) and never touch the device.
+For non-blocking playback see engine.Animator."""
 from __future__ import annotations
 
 import time
-from typing import Optional
+from typing import Iterable, Optional
 
 from PIL import Image, ImageFont
 
 from luma.core.device import device as LumaDevice
 
+from .effects.base import Step
 from .render import TextRenderer
 from .timing import ANIMATION_SPEED, Clock, Pacer, Sleep
 
@@ -35,14 +37,26 @@ class Display:
         self.renderer = TextRenderer(self.W, self.H, font_name=font_name,
                                      ttf_path=ttf_path, ttf_size=ttf_size,
                                      ttf_y=ttf_y, bdf_path=bdf_path)
+        self._clock: Clock = clock
         self._sleep: Sleep = sleep
         self._pacer = Pacer(clock=clock, sleep=sleep)
         device.contrast(contrast)
 
-    # ---------------------------------------------- surface interface ---
+    # ------------------------------------------------------- canvas ---
     def blank(self) -> Img:
         return Image.new("1", (self.W, self.H), 0)
 
+    def play(self, steps: Iterable[Step]) -> None:
+        """Play effect steps now and return when they are done."""
+        for step in steps:
+            started = self._pacer.now()
+            if step.image is not None:
+                self.show(step.image)
+            if step.contrast is not None:
+                self.set_contrast(step.contrast)
+            self._pacer.wait(step.delay / self.speed, started)
+
+    # ------------------------------------------------- direct output ---
     def show(self, img: Img) -> None:
         """Show an image immediately, without waiting."""
         self.device.display(img)

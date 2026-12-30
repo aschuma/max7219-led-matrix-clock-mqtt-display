@@ -2,15 +2,19 @@
 
 Effect names follow Parola where an effect has a Parola counterpart
 (see docs/parola-port-plan.md, phase 7). Old names keep working through
-ALIASES; each one logs a warning the first time it is used."""
+ALIASES; each one logs a warning the first time it is used.
+
+Effects are generators of `Step`s (see base.py). `run_effect` plays one
+on a Display and blocks; `engine.Animator` plays them without blocking."""
 from __future__ import annotations
 
 import logging
 import random
-from typing import Dict, Set, Tuple
+from typing import Callable, Dict, Protocol, Set, Tuple
 
 from ..timing import BASE_DELAY
-from .base import Effect, Img, Rect, Surface, blend, mask_from
+from .base import (Canvas, Effect, Img, Rect, Step, Steps, Surface, blend,
+                   mask_from)
 from .misc import (blinds, checker, dissolve, fade, interlace, mesh,
                    random_dots)
 from .openclose import closing, opening
@@ -74,12 +78,38 @@ def resolve_effect(name: str) -> str:
     raise KeyError(name)
 
 
-def run_effect(d: Surface, name: str, old: Img, new: Img,
-               delay: float = BASE_DELAY) -> None:
-    """Play effect `name`; "random" picks one at random."""
+def get_effect(name: str) -> Effect:
+    """The effect for `name` (old names allowed); "random" picks one of
+    EFFECTS at random. Raises KeyError for unknown names."""
     if name == "random":
         name = random.choice(list(EFFECTS))
-    EFFECTS[resolve_effect(name)](d, old, new, delay)
+    return EFFECTS[resolve_effect(name)]
+
+
+class Player(Canvas, Protocol):
+    """A canvas that can also play steps (Display does)."""
+
+    def play(self, steps: Steps) -> None: ...
+
+
+def run_effect(d: Player, name: str, old: Img, new: Img,
+               delay: float = BASE_DELAY) -> None:
+    """Play effect `name` on `d` and return when it is done.
+    "random" picks one at random."""
+    d.play(get_effect(name)(d, old, new, delay))
+
+
+BlockingEffect = Callable[..., None]
+
+
+def blocking(effect: Effect) -> BlockingEffect:
+    """Wrap a generator effect into a function that plays it at once, like
+    the effect functions before phase 1: `blocking(wipe)(d, old, new)`."""
+    def run(d: Player, old: Img, new: Img, delay: float = BASE_DELAY) -> None:
+        d.play(effect(d, old, new, delay))
+    run.__name__ = getattr(effect, "__name__", "effect")
+    run.__doc__ = effect.__doc__
+    return run
 
 
 # Old Python names, for code that imports the functions directly
@@ -89,8 +119,9 @@ push_up, push_down = scroll_up, scroll_down
 scan_horiz, scan_vert = wipe_cursor, wipe_cursor_down
 
 __all__ = [
-    "ALIASES", "EFFECTS", "Effect", "Img", "Rect", "Surface", "blend",
-    "mask_from", "resolve_effect", "run_effect",
+    "ALIASES", "EFFECTS", "BlockingEffect", "Canvas", "Effect", "Img",
+    "Player", "Rect", "Step", "Steps", "Surface", "blend", "blocking",
+    "get_effect", "mask_from", "resolve_effect", "run_effect",
     "print_", "wipe", "wipe_right_to_left", "wipe_up", "wipe_down",
     "wipe_cursor", "wipe_cursor_down", "opening", "closing",
     "scroll_left", "scroll_right", "scroll_up", "scroll_down",

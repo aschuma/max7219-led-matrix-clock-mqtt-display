@@ -1,20 +1,38 @@
-"""Helpers: scrolling text, and text with entry and exit effects."""
+"""Blocking helpers: scrolling text, and text with entry and exit effects.
+
+display_text and display_sequence queue messages on an engine.Animator and
+run it until done, so they behave exactly like the non-blocking engine."""
 from __future__ import annotations
 
 from typing import Optional, Sequence
 
 from .display import Display, Img
-from .effects import run_effect
+from .effects.base import Canvas, Step, Steps
+from .engine import Animator, Message
 from .timing import BASE_DELAY
+
+
+def marquee(d: Canvas, img: Img, delay: float = BASE_DELAY) -> Steps:
+    """Steps that scroll a wide image from right to left all the way
+    through the canvas."""
+    for off in range(d.W, -img.width - 1, -1):
+        f = d.blank()
+        f.paste(img, (off, 0))
+        yield Step(f, delay)
 
 
 def scroll_text(d: Display, msg: str, delay: float = BASE_DELAY) -> None:
     """Classic marquee: the text scrolls all the way through."""
-    img = d.render_wide(msg)
-    for off in range(d.W, -img.width - 1, -1):
-        f = d.blank()
-        f.paste(img, (off, 0))
-        d.frame(f, delay)
+    d.play(marquee(d, d.render_wide(msg), delay))
+
+
+def _run(d: Display, messages: Sequence[Message],
+         current: Optional[Img]) -> Img:
+    anim = Animator.for_display(d, max_queue=None, image=current)
+    for m in messages:
+        anim.post(m)
+    anim.run_until_done()
+    return anim.zones[0].image
 
 
 def display_text(d: Display, msg: str, enter: str = "wipe",
@@ -23,15 +41,8 @@ def display_text(d: Display, msg: str, enter: str = "wipe",
                  current: Optional[Img] = None) -> Img:
     """Parola-style: show text with an entry and an exit effect.
     Returns the image shown last (blank if `leave` is set)."""
-    cur = current if current is not None else d.blank()
-    new = d.render(msg)
-    run_effect(d, enter, cur, new, delay)
-    d.hold(pause)
-    if leave:
-        blank = d.blank()
-        run_effect(d, leave, new, blank, delay)
-        return blank
-    return new
+    return _run(d, [Message(msg, enter, leave or None, pause, delay)],
+                current)
 
 
 def display_sequence(d: Display, texts: Sequence[str], enter: str = "wipe",
@@ -52,22 +63,8 @@ def display_sequence(d: Display, texts: Sequence[str], enter: str = "wipe",
         raise ValueError("at least one text is required")
     change = change or enter
     leave = leave or enter
-    cur = current if current is not None else d.blank()
-
-    # Step 1: blank -> first text
-    first = d.render(texts[0])
-    run_effect(d, enter, cur, first, delay)
-    d.hold(pause)
-    cur = first
-
-    # Step 2 (and further): text -> next text
-    for msg in texts[1:]:
-        nxt = d.render(msg)
-        run_effect(d, change, cur, nxt, delay)
-        d.hold(pause)
-        cur = nxt
-
-    # Last step: text -> blank
-    blank = d.blank()
-    run_effect(d, leave, cur, blank, delay)
-    return blank
+    messages = [
+        Message(t, enter if i == 0 else change,
+                leave if i == len(texts) - 1 else None, pause, delay)
+        for i, t in enumerate(texts)]
+    return _run(d, messages, current)

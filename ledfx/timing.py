@@ -41,12 +41,23 @@ class Pacer:
         `started`: when the current frame began. If timing starts over, the
         time this frame took already counts towards the wait."""
         now = self._clock()
+        rest = self.plan(seconds, now, started) - now
+        if rest > 0:
+            self._sleep(rest)
+
+    def plan(self, seconds: float, now: float,
+             started: Optional[float] = None) -> float:
+        """Set and return the next deadline without sleeping (for callers
+        that do their own waiting, like engine.Animator)."""
         if self._due is None or now > self._due + self._resync:
             self._due = now if started is None else started
         self._due += seconds
-        rest = self._due - now
-        if rest > 0:
-            self._sleep(rest)
+        return self._due
+
+    @property
+    def due(self) -> Optional[float]:
+        """The current deadline, or None after reset()."""
+        return self._due
 
     def reset(self) -> None:
         """The next frame starts the timing over."""
