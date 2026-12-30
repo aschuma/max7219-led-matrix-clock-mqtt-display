@@ -1,0 +1,56 @@
+"""Text sources: give a zone new text whenever it has nothing else to do.
+
+A source is any callable returning a Message or None (keep the current
+text). Attach it with Animator.set_source(zone, source).
+
+Example, a clock on modules 0-4 and messages on 5-7:
+    anim = Animator(device, zones=[(0, 4), (5, 7)])
+    anim.set_source(0, ClockSource("%H:%M", effect="scroll_up"))
+"""
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Callable, Optional
+
+from .effects import resolve_effect
+from .engine import Message
+from .timing import BASE_DELAY
+
+
+class ClockSource:
+    """The current time as text.
+
+    The text is checked whenever the zone is idle. When only the seconds
+    changed (e.g. with fmt "%H:%M:%S"), the new text is printed without an
+    effect; when the minute changed, `effect` is used. The first text is
+    printed.
+
+    fmt:    strftime format, e.g. "%H:%M" or "%H:%M:%S"
+    effect: entry effect for a new minute, e.g. "scroll_up"
+    now:    returns the current time (for tests)
+    """
+
+    def __init__(self, fmt: str = "%H:%M", effect: str = "scroll_up",
+                 align: Optional[str] = None, delay: float = BASE_DELAY,
+                 now: Callable[[], datetime] = datetime.now) -> None:
+        resolve_effect(effect)
+        self.fmt = fmt
+        self.effect = effect
+        self.align = align
+        self.delay = delay
+        self.now = now
+        self._text: Optional[str] = None
+        self._minute: Optional[str] = None
+
+    def __call__(self) -> Optional[Message]:
+        t = self.now()
+        text = t.strftime(self.fmt)
+        if text == self._text:
+            return None
+        minute = t.strftime("%Y%m%d%H%M")
+        effect = "print"
+        if self._minute is not None and minute != self._minute:
+            effect = self.effect
+        self._text, self._minute = text, minute
+        return Message(text, effect, pause=0, delay=self.delay,
+                       align=self.align)

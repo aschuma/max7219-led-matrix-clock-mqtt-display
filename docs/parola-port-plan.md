@@ -239,6 +239,9 @@ Each effect gets a descriptor: name, category (Parola's `ENA_*` groups), whether
 
 ## Phase 9: Timing, playlist and display control
 
+> **Status: done (2026-12-30).** Speeds: per zone `set_speed_in_out()` (factors, `set_speed` sets both) and per message `delay_in`/`delay_out` (seconds, like the existing `delay`; not milliseconds as first planned, to keep one unit across the API). Playlists: `Playlist(messages, loop=True, on_done)` via `set_playlist(z, …)`; posted messages play before the playlist's next item; `post(..., priority=True)` goes to the front of the queue (never dropped for space, never interrupts). `Message.on_done` callbacks (exceptions are logged). Display control: `shutdown()`, `set_intensity()` (new base for fade), `is_animation_advanced()`; `suspend()` existed. Clock helper: `sources.ClockSource(fmt, effect)` via `set_source(z, …)`; a zone asks its source for text whenever it is idle; new seconds are printed, a new minute uses the effect.
+> Not done: a blinking colon (needs the colon's position in proportional fonts; easier after phase 5), and `display_sequence` still uses the queue rather than a `Playlist` (same behaviour).
+
 1. **Speed:** `speed_in` and `speed_out` per zone and per message, in ms per frame as in Parola. The global `ANIMATION_SPEED` stays as a multiplier.
 2. **Playlist = the zone queue from Phase 1:**
    - `Message(text, effect_in, effect_out, speed, pause, align, sprite=None)`

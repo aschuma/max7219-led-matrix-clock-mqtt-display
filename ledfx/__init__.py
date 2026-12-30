@@ -4,7 +4,9 @@ Modules:
     fonts      built-in bitmap fonts, loading and checking BDF/PCF fonts
     render     text to image with alignment (TextRenderer, LEFT/CENTER/RIGHT)
     display    Display: device + renderer + frame timing, blocking play()
-    engine     Animator, Message: non-blocking playback with message queues
+    engine     Animator, Message, Playlist: non-blocking playback with zones,
+               queues and playlists
+    sources    ClockSource: text that updates itself (e.g. the time)
     timing     ANIMATION_SPEED, BASE_DELAY, Pacer
     transform  flip and invert (FLIP_UD, FLIP_LR, ZoneLook)
     effects    all effects (generators of Steps), EFFECTS, run_effect
@@ -24,9 +26,10 @@ from .effects import (ALIASES, EFFECTS, Canvas, Effect, Img, Rect, Step,
                       scroll_left, scroll_right, scroll_up, slice_, wipe,
                       wipe_cursor, wipe_cursor_down, wipe_down,
                       wipe_right_to_left, wipe_up)
-from .engine import Animator, Message, State, Zone
+from .engine import Animator, Message, Playlist, Source, State, Zone
 from .fonts import (BITMAP_FONTS, check_bitmap_font, load_bitmap_font,
                     prepare_bitmap_text)
+from .sources import ClockSource
 from .render import (CENTER, LEFT, RIGHT, RenderedText, TextRenderer,
                      check_align)
 from .sequences import (display_sequence, display_text, marquee,
@@ -36,7 +39,7 @@ from .transform import FLIP_LR, FLIP_UD, ZoneLook
 
 __all__ = [
     "ALIASES", "ANIMATION_SPEED", "Animator", "CENTER", "LEFT", "RIGHT",
-    "RenderedText", "check_align", "FLIP_LR", "FLIP_UD", "ZoneLook", "BASE_DELAY", "BITMAP_FONTS",
+    "RenderedText", "check_align", "ClockSource", "Playlist", "Source", "FLIP_LR", "FLIP_UD", "ZoneLook", "BASE_DELAY", "BITMAP_FONTS",
     "Canvas", "Display", "EFFECTS", "Effect", "Img", "Message", "Pacer",
     "Rect", "State", "Step", "Steps", "Surface", "TextRenderer", "Zone",
     "blend", "blocking", "get_effect", "blinds", "check_bitmap_font", "checker", "closing",

@@ -144,6 +144,19 @@ anim.post(Message("Living room 21.5°C, humidity 45%", overflow="scroll",
                   effect_out="scroll_left"), zone=1)
 ```
 
+A zone can show the time by itself and loop a playlist; MQTT messages posted in between come next, without interrupting:
+
+```python
+from ledfx import ClockSource, Playlist
+
+anim.set_source(0, ClockSource("%H:%M", effect="scroll_up"))  # effect on a new minute
+anim.set_playlist(1, Playlist([Message("Weather", "wipe", "wipe"),
+                               Message("21°C", "blinds", "fade")]))
+anim.post(Message("Door open!"), zone=1, priority=True)       # next, before the playlist
+```
+
+Separate speeds for entry and exit: `anim.set_speed_in_out(zone, 1.0, 2.0)` or `Message(..., delay_in=0.02, delay_out=0.05)`. Also: `on_done` callbacks on messages and playlists, `shutdown(True/False)`, `set_intensity(level)`, `is_animation_advanced()`.
+
 Per zone, the frame can be inverted, turned upside down or mirrored; this works with every effect:
 
 ```python

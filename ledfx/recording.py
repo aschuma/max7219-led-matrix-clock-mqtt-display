@@ -44,6 +44,7 @@ class RecordingDevice(dummy):
     frames:    list of (time, image, brightness), also for brightness changes
     images:    only the images shown via display(), in order
     contrasts: list of (time, brightness) for all contrast() calls
+    visible:   False between hide() and show()
     `display_cost` simulates render/send time per frame (FakeClock only)."""
 
     def __init__(self, width: int = 64, height: int = 8,
@@ -56,6 +57,7 @@ class RecordingDevice(dummy):
         self.frames: List[Tuple[float, Img, int]] = []
         self.contrasts: List[Tuple[float, int]] = []
         self.images: List[Img] = []
+        self.visible: bool = True        # False after hide() (shutdown)
 
     def _now(self) -> float:
         return self.clock() if self.clock is not None else 0.0
@@ -67,6 +69,12 @@ class RecordingDevice(dummy):
         self.frames.append((self._now(), shown, self.level))
         if self.clock is not None and self.display_cost:
             self.clock.advance(self.display_cost)
+
+    def hide(self) -> None:
+        self.visible = False
+
+    def show(self) -> None:
+        self.visible = True
 
     def contrast(self, level: int) -> None:
         self.level = level

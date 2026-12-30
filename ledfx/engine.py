@@ -26,7 +26,10 @@ How it works:
   `effect_in` starts from it (text A -> text B).
 - A message that arrives while another one runs waits in the zone's
   queue; it never interrupts. When the queue is full, the oldest waiting
-  message is dropped.
+  message is dropped. post(..., priority=True) puts it at the front.
+- A zone can loop a playlist; posted messages come before its next item.
+  When a zone has nothing else to do, it asks its source (e.g. a clock,
+  see sources.py) for a new text.
 - Each zone has its own font, speed and timing. `tick()` advances every
   zone whose next step is due by one step, then sends the whole display
   once (like Parola's update(OFF) ... update(ON)).
@@ -46,8 +49,8 @@ import threading
 import time
 from collections import deque
 from dataclasses import dataclass
-from typing import (TYPE_CHECKING, Deque, List, Optional, Sequence, Tuple,
-                    Union)
+from typing import (TYPE_CHECKING, Callable, Deque, List, Optional,
+                    Sequence, Tuple, Union)
 
 from PIL import Image
 
@@ -87,6 +90,12 @@ class Message:
                 "scroll" scroll it in from the right until its end is
                          visible, instead of effect_in; then pause and
                          effect_out as usual
+    delay_in, delay_out:
+                base delay for the entry or exit effect only, instead of
+                `delay` (like Parola's separate in and out speeds)
+    on_done:    called with the message when it is finished (after
+                effect_out, or after the pause without one). Runs inside
+                tick(); exceptions are logged, not raised.
     """
     text: str
     effect_in: str = "print"
@@ -95,6 +104,9 @@ class Message:
     delay: float = BASE_DELAY
     align: Optional[str] = None
     overflow: str = "clip"
+    delay_in: Optional[float] = None
+    delay_out: Optional[float] = None
+    on_done: Optional[Callable[["Message"], None]] = None
 
     def validate(self) -> None:
         """Raise KeyError for unknown effect names, ValueError for unknown
@@ -107,6 +119,37 @@ class Message:
         if self.overflow not in OVERFLOWS:
             raise ValueError(f"overflow must be one of {OVERFLOWS}, "
                              f"not {self.overflow!r}")
+
+
+@dataclass
+class Playlist:
+    """Messages a zone plays in order, by default over and over.
+
+    Messages posted to the zone are played before the playlist's next
+    item, so new information comes next without interrupting anything.
+    on_done is called after the last item of every pass.
+    """
+    messages: Sequence[Message]
+    loop: bool = True
+    on_done: Optional[Callable[["Playlist"], None]] = None
+
+    def __post_init__(self) -> None:
+        if not self.messages:
+            raise ValueError("a playlist needs at least one message")
+        for m in self.messages:
+            m.validate()
+
+
+# A text source: called when its zone has nothing to do; returns a message
+# to show, or None to keep the current text. See sources.ClockSource.
+Source = Callable[[], Optional[Message]]
+
+
+def _call(callback: Callable[..., None], arg: object) -> None:
+    try:
+        callback(arg)
+    except Exception:  # a callback must not stop the animation
+        log.exception("ledfx: on_done callback failed")
 
 
 class State(enum.Enum):
@@ -135,7 +178,8 @@ class Zone:
         self.owns_contrast = False
         self.renderer = renderer
         self.contrast = contrast
-        self.speed = speed
+        self.speed_in = speed
+        self.speed_out = speed
         self.max_queue = max_queue
         self.drop_duplicates = drop_duplicates
         self.align = CENTER
@@ -145,11 +189,23 @@ class Zone:
         self.state = State.IDLE
         self.message: Optional[Message] = None
         self.queue: Deque[Message] = deque()
+        self.playlist: Optional[Playlist] = None
+        self.source: Optional[Source] = None
+        self._next_item = 0                     # playlist position
+        self._item_ends_pass = False            # current item is the last
         self.suspended = False
         self.dirty = False           # image changed outside of a step
         self._suspended_at = 0.0
         self._steps: Optional[Steps] = None
         self._pacer = Pacer()        # used for planning only, never sleeps
+
+    @property
+    def speed(self) -> float:
+        return self.speed_in
+
+    @speed.setter
+    def speed(self, value: float) -> None:
+        self.speed_in = self.speed_out = value
 
     def __repr__(self) -> str:
         return (f"Zone({self.index}, modules={self.modules}, "
@@ -178,7 +234,10 @@ class Zone:
         self.renderer = renderer.with_width(self.W)
 
     # -------------------------------------------------------- queue ---
-    def enqueue(self, msg: Message) -> None:
+    def enqueue(self, msg: Message, priority: bool = False) -> None:
+        if priority:                 # to the front, never dropped for space
+            self.queue.appendleft(msg)
+            return
         if self.drop_duplicates and self.queue and self.queue[-1] == msg:
             log.info("zone %d: dropped duplicate message %r",
                      self.index, msg.text)
@@ -192,8 +251,37 @@ class Zone:
 
     @property
     def done(self) -> bool:
-        """Nothing running and nothing waiting."""
-        return self.state is State.IDLE and not self.queue
+        """Nothing running and nothing waiting (a looping playlist is never
+        done; a source is only asked when the zone is done)."""
+        return (self.state is State.IDLE and not self.queue
+                and not self._playlist_pending)
+
+    @property
+    def _playlist_pending(self) -> bool:
+        p = self.playlist
+        return p is not None and (p.loop or self._next_item < len(p.messages))
+
+    def set_playlist(self, playlist: Optional[Playlist]) -> None:
+        """Play `playlist` from its first item once the current message is
+        finished; None stops the playlist."""
+        self.playlist = playlist
+        self._next_item = 0
+        self._item_ends_pass = False
+
+    def _next_message(self) -> Optional[Message]:
+        if self.queue:
+            self._item_ends_pass = False
+            return self.queue.popleft()
+        if self._playlist_pending:
+            assert self.playlist is not None
+            items = self.playlist.messages
+            if self._next_item >= len(items):        # looping: start over
+                self._next_item = 0
+            msg = items[self._next_item]
+            self._next_item += 1
+            self._item_ends_pass = self._next_item == len(items)
+            return msg
+        return None
 
     # ------------------------------------------------------ control ---
     def clear(self) -> None:
@@ -244,10 +332,11 @@ class Zone:
         has to wait. Returns the step played, if any."""
         while True:
             if self.state is State.IDLE:
-                if not self.queue:
+                msg = self._next_message()
+                if msg is None:
                     self._pacer.reset()
                     return None
-                self._start_message(self.queue.popleft())
+                self._start_message(msg)
                 continue
 
             if self.state in (State.IN, State.OUT):
@@ -260,13 +349,14 @@ class Zone:
                         self.state = State.PAUSE
                         self._schedule(now, self.message.pause)
                         return None
-                    self.state = State.IDLE       # OUT finished
-                    self.message = None
-                    self.text = None
+                    self.text = None              # OUT finished
+                    self._finish()
                     continue
                 if step.image is not None:
                     self.image = step.image
-                self._schedule(now, step.delay / self.speed)
+                speed = self.speed_in if self.state is State.IN \
+                    else self.speed_out
+                self._schedule(now, step.delay / speed)
                 return step
 
             # PAUSE is over
@@ -274,8 +364,20 @@ class Zone:
             if self.message.effect_out is not None:
                 self._start(State.OUT, self.message.effect_out, self.blank())
             else:
-                self.state = State.IDLE
-                self.message = None
+                self._finish()
+
+    def _finish(self) -> None:
+        """The current message is done: back to IDLE, run callbacks."""
+        msg = self.message
+        ends_pass = self._item_ends_pass
+        self.state = State.IDLE
+        self.message = None
+        self._item_ends_pass = False
+        if msg is not None and msg.on_done is not None:
+            _call(msg.on_done, msg)
+        if ends_pass and self.playlist is not None and \
+                self.playlist.on_done is not None:
+            _call(self.playlist.on_done, self.playlist)
 
     def _start_message(self, msg: Message) -> None:
         self.message = msg
@@ -287,15 +389,18 @@ class Zone:
                 self.state = State.IN
                 self._steps = scroll_through(
                     self, self.image, self.renderer.render_wide(msg.text),
-                    msg.delay)
+                    msg.delay if msg.delay_in is None else msg.delay_in)
                 return
         self.text = self.renderer.layout(msg.text, align)
         self._start(State.IN, msg.effect_in, self.text.image)
 
     def _start(self, state: State, effect_name: str, new: Img) -> None:
-        assert self.message is not None
-        effect = get_effect(effect_name)
-        self._steps = effect(self, self.image, new, self.message.delay)
+        msg = self.message
+        assert msg is not None
+        delay = msg.delay_in if state is State.IN else msg.delay_out
+        if delay is None:
+            delay = msg.delay
+        self._steps = get_effect(effect_name)(self, self.image, new, delay)
         self.state = state
 
 
@@ -332,8 +437,11 @@ class Animator:
         self.zones: List[Zone] = []
         self._clock = clock
         self._sleep = sleep
-        self._inbox: "queue.Queue[Tuple[int, Message]]" = queue.Queue()
+        self._inbox: "queue.Queue[Tuple[int, Message, bool]]" = \
+            queue.Queue()
         self._wake = threading.Event()
+        self._advanced = False
+        self._shut_down = False
 
         self.begin(len(zones) if zones else 1)
         if zones:
@@ -445,22 +553,78 @@ class Animator:
         return self.zone(z).look.get_effect(effect)
 
     def set_speed(self, z: int, speed: float) -> None:
-        """Speed factor of zone `z` (1.0 normal, 2.0 twice as fast)."""
-        if speed <= 0:
+        """Speed factor of zone `z` (1.0 normal, 2.0 twice as fast), for
+        entry and exit effects."""
+        self.set_speed_in_out(z, speed, speed)
+
+    def set_speed_in_out(self, z: int, speed_in: float,
+                         speed_out: float) -> None:
+        """Parola's setSpeedInOut(): separate speed factors for the entry
+        and the exit effects of zone `z`."""
+        if speed_in <= 0 or speed_out <= 0:
             raise ValueError("speed must be greater than 0")
-        self.zone(z).speed = speed
+        zone = self.zone(z)
+        zone.speed_in, zone.speed_out = speed_in, speed_out
+
+    # ----------------------------------------------- playlist, source ---
+    def set_playlist(self, z: int, playlist: Optional[Playlist]) -> None:
+        """Let zone `z` play `playlist` (looping by default) whenever no
+        posted message is waiting; None stops it. The running message is
+        finished first."""
+        if not self.zone(z).assigned:
+            raise ValueError(f"zone {z} has no modules; call set_zone()")
+        self.zone(z).set_playlist(playlist)
+
+    def set_source(self, z: int, source: Optional[Source]) -> None:
+        """Ask `source` for a new message whenever zone `z` is done, e.g.
+        a sources.ClockSource. None removes it."""
+        if not self.zone(z).assigned:
+            raise ValueError(f"zone {z} has no modules; call set_zone()")
+        self.zone(z).source = source
+
+    # ------------------------------------------------ display control ---
+    def shutdown(self, flag: bool) -> None:
+        """Parola's displayShutdown(): switch the display off (True, low
+        power, content kept) or on again (False). Animations go on."""
+        self._shut_down = flag
+        if flag:
+            self.device.hide()
+        else:
+            self.device.show()
+
+    @property
+    def is_shut_down(self) -> bool:
+        return self._shut_down
+
+    def set_intensity(self, level: int) -> None:
+        """Parola's setIntensity(): brightness of the whole display (luma's
+        contrast, 0-255). fade returns to this level from now on."""
+        if not 0 <= level <= 255:
+            raise ValueError("intensity must be within 0..255")
+        self.contrast = level
+        for zone in self.zones:
+            zone.contrast = level
+        self.device.contrast(level)
+
+    def is_animation_advanced(self) -> bool:
+        """Parola's isAnimationAdvanced(): True if the last tick() changed
+        what the display shows."""
+        return self._advanced
 
     # --------------------------------------------------------- input ---
-    def post(self, msg: Union[Message, str], zone: int = 0) -> None:
+    def post(self, msg: Union[Message, str], zone: int = 0,
+             priority: bool = False) -> None:
         """Queue a message for a zone. Safe to call from any thread.
-        Raises KeyError for unknown effect names, IndexError for unknown
-        zones, ValueError for zones without modules."""
+        With priority=True it goes to the front of the queue (it still
+        waits for the running message). Raises KeyError for unknown effect
+        names, IndexError for unknown zones, ValueError for zones without
+        modules."""
         if isinstance(msg, str):
             msg = Message(msg)
         msg.validate()
         if not self.zone(zone).assigned:
             raise ValueError(f"zone {zone} has no modules; call set_zone()")
-        self._inbox.put((zone, msg))
+        self._inbox.put((zone, msg, priority))
         self._wake.set()
 
     def display_zone_text(self, z: int, text: str, effect_in: str = "print",
@@ -476,10 +640,10 @@ class Animator:
     def _drain_inbox(self) -> None:
         while True:
             try:
-                zone, msg = self._inbox.get_nowait()
+                zone, msg, priority = self._inbox.get_nowait()
             except queue.Empty:
                 return
-            self.zones[zone].enqueue(msg)
+            self.zones[zone].enqueue(msg, priority)
 
     # ------------------------------------------------------ control ---
     def _selected(self, z: Optional[int]) -> List[Zone]:
@@ -519,6 +683,7 @@ class Animator:
         display once. Never sleeps. Returns True when all zones are done
         (nothing running, nothing waiting)."""
         self._drain_inbox()
+        self._poll_sources()
         now = self._clock()
         changed = False
         contrast: Optional[int] = None
@@ -538,7 +703,21 @@ class Animator:
             self.device.display(self.frame())
         if contrast is not None:
             self.device.contrast(contrast)
+        self._advanced = changed or contrast is not None
         return self.done
+
+    def _poll_sources(self) -> None:
+        for z in self.zones:
+            if z.source is not None and z.assigned and z.done \
+                    and not z.suspended:
+                try:
+                    msg = z.source()
+                except Exception:
+                    log.exception("ledfx: source of zone %d failed", z.index)
+                    continue
+                if msg is not None:
+                    msg.validate()
+                    z.enqueue(msg)
 
     def frame(self) -> Img:
         """The whole display as the zones currently show it."""

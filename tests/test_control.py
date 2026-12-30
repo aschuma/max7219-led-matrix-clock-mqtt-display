@@ -1,0 +1,242 @@
+"""Phase 9: speeds in/out, playlists, priority, callbacks, display
+control, clock source."""
+from datetime import datetime, timedelta
+
+import pytest
+
+from ledfx import ClockSource, Playlist
+from ledfx.engine import Animator, Message, State
+from ledfx.recording import FakeClock, RecordingDevice
+from ledfx.render import TextRenderer
+
+
+def make(zones=None, **kw):
+    clock = FakeClock()
+    dev = RecordingDevice(64, 8, clock=clock)
+    anim = Animator(dev, zones=zones, speed=1.0, clock=clock,
+                    sleep=clock.sleep, **kw)
+    return anim, dev, clock
+
+
+def texts_shown(anim, clock, seconds, step=0.001):
+    """Message texts in the order they start, over `seconds`."""
+    seen = []
+    end = clock.now + seconds
+    while clock.now < end:
+        anim.tick()
+        m = anim.zones[0].message
+        if m is not None and (not seen or seen[-1] is not m):
+            seen.append(m)
+        clock.advance(step)
+    return [m.text for m in seen]
+
+
+# ---------------------------------------------------------------- speeds ---
+def test_speed_in_out_per_zone():
+    anim, dev, clock = make()
+    anim.set_speed_in_out(0, 1.0, 3.0)
+    anim.post(Message("Hi", "wipe", "wipe", pause=0))
+    anim.run_until_done()
+    # 65 frames at 30 ms in, 65 frames at 10 ms out
+    assert clock.now == pytest.approx(65 * 0.03 + 65 * 0.01)
+
+
+def test_delay_in_out_per_message():
+    anim, dev, clock = make()
+    anim.post(Message("Hi", "wipe", "wipe", pause=0, delay_in=0.01,
+                      delay_out=0.02))
+    anim.run_until_done()
+    assert clock.now == pytest.approx(65 * 0.01 + 65 * 0.02)
+
+
+def test_set_speed_sets_both():
+    anim, _, _ = make()
+    anim.set_speed(0, 2.0)
+    z = anim.zones[0]
+    assert (z.speed_in, z.speed_out, z.speed) == (2.0, 2.0, 2.0)
+    with pytest.raises(ValueError):
+        anim.set_speed_in_out(0, 1.0, 0)
+
+
+# ------------------------------------------------------------- playlist ---
+def test_playlist_loops():
+    anim, _, clock = make()
+    anim.set_playlist(0, Playlist([Message("A", pause=0.1),
+                                   Message("B", pause=0.1)]))
+    assert texts_shown(anim, clock, 0.55) == ["A", "B", "A", "B", "A", "B"]
+    assert not anim.done                        # a looping list never ends
+
+
+def test_playlist_without_loop_ends():
+    anim, _, clock = make()
+    anim.set_playlist(0, Playlist([Message("A", pause=0.1),
+                                   Message("B", pause=0.1)], loop=False))
+    anim.run_until_done()
+    assert anim.done
+    assert clock.now == pytest.approx(0.2)
+
+
+def test_posted_message_comes_before_next_playlist_item():
+    anim, _, clock = make()
+    anim.set_playlist(0, Playlist([Message("A", pause=0.1),
+                                   Message("B", pause=0.1)]))
+    anim.tick()                                   # A is running
+    anim.post(Message("MQTT", pause=0.1))
+    assert texts_shown(anim, clock, 0.35) == ["A", "MQTT", "B", "A"]
+
+
+def test_priority_goes_to_the_front():
+    anim, _, clock = make(max_queue=2)
+    anim.post(Message("running", pause=0.1))
+    anim.tick()
+    anim.post(Message("1", pause=0.1))
+    anim.post(Message("2", pause=0.1))
+    anim.post(Message("urgent", pause=0.1), priority=True)
+    anim.tick()
+    # priority is not dropped for space and does not interrupt
+    assert anim.zones[0].message.text == "running"
+    assert [m.text for m in anim.zones[0].queue] == ["urgent", "1", "2"]
+
+
+def test_on_done_callbacks():
+    anim, _, clock = make()
+    done = []
+    passes = []
+    anim.set_playlist(0, Playlist(
+        [Message("A", pause=0.1, on_done=lambda m: done.append(m.text)),
+         Message("B", "wipe", "wipe", pause=0.1,
+                 on_done=lambda m: done.append(m.text))],
+        loop=False, on_done=lambda p: passes.append(len(p.messages))))
+    anim.run_until_done()
+    assert done == ["A", "B"]
+    assert passes == [2]
+
+
+def test_failing_callback_does_not_stop_animation(caplog):
+    def boom(_):
+        raise RuntimeError("boom")
+
+    anim, dev, _ = make()
+    anim.post(Message("A", pause=0, on_done=boom))
+    anim.post(Message("B", pause=0))
+    anim.run_until_done()
+    assert anim.done
+    assert "on_done callback failed" in caplog.text
+
+
+def test_replacing_playlist_finishes_running_message_first():
+    anim, _, clock = make()
+    anim.set_playlist(0, Playlist([Message("A", "wipe", pause=0.1)]))
+    anim.tick()
+    anim.set_playlist(0, Playlist([Message("X", pause=0.1)]))
+    assert texts_shown(anim, clock, 2.5)[:2] == ["A", "X"]
+
+
+def test_empty_playlist_rejected():
+    with pytest.raises(ValueError):
+        Playlist([])
+    with pytest.raises(KeyError):
+        Playlist([Message("x", "nope")])
+
+
+# ------------------------------------------------------ display control ---
+def test_shutdown_switches_display_off_and_on():
+    anim, dev, _ = make()
+    anim.shutdown(True)
+    assert not dev.visible and anim.is_shut_down
+    anim.shutdown(False)
+    assert dev.visible and not anim.is_shut_down
+
+
+def test_set_intensity_is_new_base_for_fade():
+    anim, dev, _ = make()
+    anim.set_intensity(40)
+    assert dev.level == 40
+    anim.post(Message("Hi", "fade", pause=0))
+    anim.run_until_done()
+    levels = [lvl for _, lvl in dev.contrasts]
+    assert max(levels) == 40 and levels[-1] == 40
+    with pytest.raises(ValueError):
+        anim.set_intensity(300)
+
+
+def test_is_animation_advanced():
+    anim, _, clock = make()
+    anim.tick()
+    assert not anim.is_animation_advanced()
+    anim.post(Message("Hi", "wipe"))
+    anim.tick()
+    assert anim.is_animation_advanced()
+    anim.tick()                                   # next step not due yet
+    assert not anim.is_animation_advanced()
+
+
+# ---------------------------------------------------------------- clock ---
+class FakeNow:
+    def __init__(self, t):
+        self.t = t
+
+    def __call__(self):
+        return self.t
+
+
+def test_clock_source_prints_first_then_effect_on_new_minute():
+    now = FakeNow(datetime(2026, 12, 30, 12, 34, 50))
+    src = ClockSource("%H:%M", effect="scroll_up", now=now)
+    first = src()
+    assert (first.text, first.effect_in) == ("12:34", "print")
+    assert src() is None                          # same text: nothing
+    now.t += timedelta(seconds=15)
+    m = src()
+    assert (m.text, m.effect_in) == ("12:35", "scroll_up")
+
+
+def test_clock_source_seconds_print_without_effect():
+    now = FakeNow(datetime(2026, 12, 30, 12, 34, 58))
+    src = ClockSource("%H:%M:%S", effect="scroll_up", now=now)
+    src()
+    now.t += timedelta(seconds=1)
+    assert src().effect_in == "print"             # 12:34:59
+    now.t += timedelta(seconds=1)
+    assert src().effect_in == "scroll_up"         # 12:35:00
+
+
+def test_clock_zone_next_to_message_zone():
+    now = FakeNow(datetime(2026, 12, 30, 12, 34, 50))
+    anim, dev, clock = make(zones=[(0, 4), (5, 7)])
+    anim.set_source(0, ClockSource("%H:%M", now=now))
+    anim.post(Message("Hi", "wipe", "wipe", pause=0.5), zone=1)
+    anim.tick()
+    r = TextRenderer(40, 8)
+    assert dev.images[-1].crop((0, 0, 40, 8)).tobytes() == \
+        r.render("12:34").tobytes()
+    # the minute changes while zone 1 is animating
+    now.t += timedelta(seconds=15)
+    end = clock.now + 1.0
+    while clock.now < end:
+        anim.tick()
+        clock.advance(0.001)
+    assert anim.zones[0].state is State.IDLE
+    assert dev.images[-1].crop((0, 0, 40, 8)).tobytes() == \
+        r.render("12:35").tobytes()
+
+
+def test_source_is_not_asked_while_zone_is_busy():
+    calls = []
+
+    def src():
+        calls.append(1)
+        return None
+
+    anim, _, clock = make()
+    anim.set_source(0, src)
+    anim.post(Message("Hi", "wipe", pause=0.2))
+    anim.tick()
+    n = len(calls)
+    for _ in range(100):
+        anim.tick()
+        clock.advance(0.001)
+    assert len(calls) == n                        # busy: not asked
+    anim.run_until_done()
+    anim.tick()
+    assert len(calls) > n                         # idle again: asked
