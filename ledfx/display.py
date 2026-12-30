@@ -34,6 +34,7 @@ class Display:
         self.H: int = device.height
         self.speed: float = speed
         self.contrast: int = contrast
+        self.owns_contrast: bool = True   # the Display is the whole device
         self.renderer = TextRenderer(self.W, self.H, font_name=font_name,
                                      ttf_path=ttf_path, ttf_size=ttf_size,
                                      ttf_y=ttf_y, bdf_path=bdf_path)

@@ -59,6 +59,11 @@ class Pacer:
         """The current deadline, or None after reset()."""
         return self._due
 
+    def shift(self, seconds: float) -> None:
+        """Move the current deadline by `seconds` (e.g. after a suspend)."""
+        if self._due is not None:
+            self._due += seconds
+
     def reset(self) -> None:
         """The next frame starts the timing over."""
         self._due = None

@@ -91,6 +91,9 @@ Suggested order: **0 → 7 → 1 → 2 → 3 → 4 → 9 → 5 → 8 → 6**.
 
 ## Phase 2: Zones
 
+> **Status: done (2026-12-30).** `Animator(device, zones=[(0, 4), (5, 7)])` or Parola-style `begin(n)` + `set_zone(z, start, end)` on whole modules, with range and overlap checks (a running zone can't be moved). Each zone has its own queue, font (`set_font`), speed (`set_speed`) and timing; all zones go out in one display update per tick (zones due within 1 ms share a tick). Control: `zone_done`, `clear`, `reset`, `suspend` (suspended time doesn't count towards a pause), `synch_zone_start`, and `display_zone_text` (queues instead of replacing). `fade` changes the device brightness only in a zone that covers the whole display; otherwise it dithers (4×4 Bayer, 16 levels). Demo: `python -m ledfx.demo --mode zones`.
+> Not done here: per-zone invert/flip (phase 4), character spacing (phase 5), separate in/out speeds (phase 9).
+
 **Goal:** split the matrix into independent areas, as with Parola's `setZone` and `displayZoneText`. Example: modules 0–4 (40 px) show the clock, modules 5–7 (24 px) show MQTT messages.
 
 1. **API using whole modules:** `begin(num_zones)` and `set_zone(z, module_start, module_end)` with modules 0–7. Internally, `x0 = start * 8` and `x1 = (end + 1) * 8`, always at full height (8 px). By default one zone covers all 8 modules.

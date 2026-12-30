@@ -1,6 +1,7 @@
 """Text to image. Knows nothing about hardware, only width and height."""
 from __future__ import annotations
 
+import copy
 from typing import Optional
 
 from PIL import Image, ImageDraw, ImageFont
@@ -37,6 +38,13 @@ class TextRenderer:
 
     def blank(self) -> Img:
         return Image.new("1", (self.W, self.H), 0)
+
+    def with_width(self, width: int) -> "TextRenderer":
+        """The same fonts, for an area `width` pixels wide (fonts are
+        shared, not loaded again)."""
+        r = copy.copy(self)
+        r.W = width
+        return r
 
     def draw(self, msg: str, min_width: int) -> Img:
         """Draw text in the selected font onto a wide image."""

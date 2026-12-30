@@ -1,16 +1,21 @@
-"""Non-blocking animation engine, modelled on Parola's displayAnimate().
+"""Non-blocking animation engine with zones, modelled on Parola's
+displayAnimate().
 
 Usage:
-    anim = Animator(device)
-    anim.post(Message("Hello", effect_in="wipe", effect_out="scroll_up"))
+    anim = Animator(device, zones=[(0, 4), (5, 7)])   # modules 0-4, 5-7
+    anim.post(Message("12:34"), zone=0)
+    anim.post(Message("Hello", effect_in="wipe", effect_out="scroll_up"),
+              zone=1)
     while True:
         anim.tick()                  # returns at once, never sleeps
-        ...                          # update the clock, other work
+        ...                          # other work
         anim.wait_for_work(0.05)     # sleep until the next frame is due
 
 How it works:
-- The display is split into zones (one zone covering the whole display
-  for now; phase 2 adds more). Each zone runs one message at a time:
+- The display is split into zones of whole modules (8 columns each).
+  Without `zones`, one zone covers the whole display. Parola-style
+  `begin(n)` and `set_zone(z, start, end)` work too.
+- Each zone runs one message at a time:
       IDLE -> IN -> PAUSE -> OUT -> IDLE
   IN plays `effect_in` from the zone's current image to the text, PAUSE
   keeps the text for `pause` seconds, OUT plays `effect_out` to blank.
@@ -19,10 +24,13 @@ How it works:
 - A message that arrives while another one runs waits in the zone's
   queue; it never interrupts. When the queue is full, the oldest waiting
   message is dropped.
-- `tick()` advances every zone whose next step is due by one step, then
-  sends the whole display once (like Parola's update(OFF) ... update(ON)).
-- `post()` may be called from any thread (e.g. an MQTT callback). Only
-  `tick()` touches the device, so call it from one thread only.
+- Each zone has its own font, speed and timing. `tick()` advances every
+  zone whose next step is due by one step, then sends the whole display
+  once (like Parola's update(OFF) ... update(ON)).
+- The device brightness is shared by all zones, so `fade` changes it only
+  in a zone that covers the whole display; other zones fade by dithering.
+- `post()` may be called from any thread (e.g. an MQTT callback). All
+  other methods, including `tick()`, belong to one thread.
 """
 from __future__ import annotations
 
@@ -33,7 +41,8 @@ import threading
 import time
 from collections import deque
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Deque, List, Optional, Tuple, Union
+from typing import (TYPE_CHECKING, Deque, List, Optional, Sequence, Tuple,
+                    Union)
 
 from PIL import Image
 
@@ -50,6 +59,10 @@ if TYPE_CHECKING:
 log = logging.getLogger("ledfx")
 
 DEFAULT_MAX_QUEUE = 10
+MODULE_WIDTH = 8   # columns per MAX7219 module
+# Zones due within this many seconds share one tick and one display update
+# (Parola counts in whole milliseconds, which has the same effect).
+TICK_TOLERANCE = 0.001
 
 
 @dataclass(frozen=True)
@@ -59,7 +72,7 @@ class Message:
     effect_in:  effect from the zone's current image to the text
     effect_out: effect from the text to blank, or None to keep the text
     pause:      seconds the text stays between the effects (not scaled)
-    delay:      base delay per animation step (scaled by the speed)
+    delay:      base delay per animation step (scaled by the zone speed)
     """
     text: str
     effect_in: str = "print"
@@ -82,44 +95,73 @@ class State(enum.Enum):
 
 
 class Zone:
-    """One area of the display with its own state machine and queue.
-    A Zone is also the canvas its effects draw on."""
+    """One area of the display: whole modules, with its own state machine,
+    queue, font and speed. A Zone is also the canvas its effects draw on.
 
-    def __init__(self, x0: int, width: int, height: int,
-                 renderer: TextRenderer, contrast: int = 16,
-                 speed: float = ANIMATION_SPEED,
+    A zone without modules (after `Animator.begin(n)`, before `set_zone`)
+    takes no messages and shows nothing."""
+
+    def __init__(self, index: int, height: int, renderer: TextRenderer,
+                 contrast: int = 16, speed: float = ANIMATION_SPEED,
                  max_queue: Optional[int] = DEFAULT_MAX_QUEUE,
-                 drop_duplicates: bool = False,
-                 image: Optional[Img] = None) -> None:
-        self.x0 = x0
-        self.W = width
+                 drop_duplicates: bool = False) -> None:
+        self.index = index
+        self.modules: Optional[Tuple[int, int]] = None
+        self.x0 = 0
+        self.W = 0
         self.H = height
+        self.owns_contrast = False
         self.renderer = renderer
         self.contrast = contrast
         self.speed = speed
         self.max_queue = max_queue
         self.drop_duplicates = drop_duplicates
-        self.image: Img = image.copy() if image is not None else self.blank()
+        self.image: Img = self.blank()
         self.state = State.IDLE
         self.message: Optional[Message] = None
         self.queue: Deque[Message] = deque()
+        self.suspended = False
+        self.dirty = False           # image changed outside of a step
+        self._suspended_at = 0.0
         self._steps: Optional[Steps] = None
-        self._pacer = Pacer()   # used for planning only, never sleeps
+        self._pacer = Pacer()        # used for planning only, never sleeps
+
+    def __repr__(self) -> str:
+        return (f"Zone({self.index}, modules={self.modules}, "
+                f"state={self.state.value}, queued={len(self.queue)})")
 
     # ------------------------------------------------------- canvas ---
     def blank(self) -> Img:
         return Image.new("1", (self.W, self.H), 0)
 
+    # ------------------------------------------------------- layout ---
+    @property
+    def assigned(self) -> bool:
+        return self.modules is not None
+
+    def place(self, start: int, end: int, all_modules: int) -> None:
+        """Cover modules start..end (inclusive) of `all_modules`."""
+        self.modules = (start, end)
+        self.x0 = start * MODULE_WIDTH
+        self.W = (end - start + 1) * MODULE_WIDTH
+        self.owns_contrast = (start == 0 and end == all_modules - 1)
+        self.renderer = self.renderer.with_width(self.W)
+        self.image = self.blank()
+        self.dirty = True
+
+    def set_renderer(self, renderer: TextRenderer) -> None:
+        self.renderer = renderer.with_width(self.W)
+
     # -------------------------------------------------------- queue ---
     def enqueue(self, msg: Message) -> None:
         if self.drop_duplicates and self.queue and self.queue[-1] == msg:
-            log.info("zone at x=%d: dropped duplicate message %r",
-                     self.x0, msg.text)
+            log.info("zone %d: dropped duplicate message %r",
+                     self.index, msg.text)
             return
         if self.max_queue is not None and len(self.queue) >= self.max_queue:
             dropped = self.queue.popleft()
-            log.warning("zone at x=%d: queue full (%d), dropped oldest "
-                        "waiting message %r", self.x0, self.max_queue,
+            log.warning("zone %d: queue full (%d), dropped oldest waiting "
+                        "message %r", self.index, self.max_queue,
                         dropped.text)
         self.queue.append(msg)
 
@@ -128,11 +170,42 @@ class Zone:
         """Nothing running and nothing waiting."""
         return self.state is State.IDLE and not self.queue
 
+    # ------------------------------------------------------ control ---
+    def clear(self) -> None:
+        """Blank the zone now. A running effect draws over it again with
+        its next step."""
+        self.image = self.blank()
+        self.dirty = True
+
+    def reset(self) -> None:
+        """Restart the current message from the beginning (blank zone,
+        then its entry effect)."""
+        if self.message is not None:
+            self.queue.appendleft(self.message)
+        self.message = None
+        self._steps = None
+        self.state = State.IDLE
+        self._pacer.reset()
+        self.clear()
+
+    def suspend(self, flag: bool, now: float) -> None:
+        """Freeze (True) or continue (False) the zone. Time spent
+        suspended does not count, also not towards a pause."""
+        if flag and not self.suspended:
+            self._suspended_at = now
+        elif not flag and self.suspended:
+            self._pacer.shift(now - self._suspended_at)
+        self.suspended = flag
+
+    def resync(self) -> None:
+        """Start the timing over at the next tick."""
+        self._pacer.reset()
+
     # ------------------------------------------------------- timing ---
     def due(self, now: float) -> Optional[float]:
         """When the zone next needs a tick, or None if it has nothing to
         do. A zone with new work and no deadline is due now."""
-        if self.done:
+        if self.done or self.suspended or not self.assigned:
             return None
         return self._pacer.due if self._pacer.due is not None else now
 
@@ -186,12 +259,16 @@ class Zone:
         self.state = state
 
 
+ZoneSpec = Tuple[int, int]   # (first module, last module), inclusive
+
+
 class Animator:
     """Drives the zones of one luma device without blocking."""
 
     def __init__(self, device: LumaDevice,
                  renderer: Optional[TextRenderer] = None,
                  contrast: int = 16, speed: float = ANIMATION_SPEED, *,
+                 zones: Optional[Sequence[ZoneSpec]] = None,
                  max_queue: Optional[int] = DEFAULT_MAX_QUEUE,
                  drop_duplicates: bool = False,
                  image: Optional[Img] = None,
@@ -200,19 +277,34 @@ class Animator:
                  set_contrast: bool = True) -> None:
         if speed <= 0:
             raise ValueError("speed must be greater than 0")
+        if device.width % MODULE_WIDTH:
+            raise ValueError(f"display width {device.width} is not a "
+                             f"multiple of {MODULE_WIDTH}")
         self.device = device
         self.W: int = device.width
         self.H: int = device.height
+        self.modules: int = self.W // MODULE_WIDTH
         self.contrast = contrast
         self.speed = speed
         self.renderer = renderer or TextRenderer(self.W, self.H)
-        self.zones: List[Zone] = [
-            Zone(0, self.W, self.H, self.renderer, contrast, speed,
-                 max_queue, drop_duplicates, image)]
+        self.max_queue = max_queue
+        self.drop_duplicates = drop_duplicates
+        self.zones: List[Zone] = []
         self._clock = clock
         self._sleep = sleep
         self._inbox: "queue.Queue[Tuple[int, Message]]" = queue.Queue()
         self._wake = threading.Event()
+
+        self.begin(len(zones) if zones else 1)
+        if zones:
+            for z, (start, end) in enumerate(zones):
+                self.set_zone(z, start, end)
+        if image is not None:
+            if len(self.zones) != 1:
+                raise ValueError("image= needs exactly one zone")
+            self.zones[0].image = image.copy()
+        for zone in self.zones:     # nothing shown yet: no need to redraw
+            zone.dirty = False
         if set_contrast:
             device.contrast(contrast)
 
@@ -220,24 +312,89 @@ class Animator:
     def for_display(cls, d: "Display", *,
                     max_queue: Optional[int] = DEFAULT_MAX_QUEUE,
                     image: Optional[Img] = None) -> "Animator":
-        """An animator that uses the device, font, speed, contrast and
-        clock of an existing Display (without resetting the contrast)."""
+        """An animator with one zone that uses the device, font, speed,
+        contrast and clock of an existing Display (without resetting the
+        contrast)."""
         return cls(d.device, d.renderer, d.contrast, d.speed,
                    max_queue=max_queue, image=image, clock=d._clock,
                    sleep=d._sleep, set_contrast=False)
+
+    # -------------------------------------------------------- zones ---
+    def begin(self, num_zones: int = 1) -> None:
+        """Parola's begin(): start over with `num_zones` zones. With one
+        zone it covers the whole display; otherwise give each zone its
+        modules with set_zone()."""
+        if num_zones < 1:
+            raise ValueError("at least one zone is required")
+        if self.zones and not self.done:
+            raise RuntimeError("begin() while zones are still running")
+        self.zones = [Zone(i, self.H, self.renderer, self.contrast,
+                           self.speed, self.max_queue, self.drop_duplicates)
+                      for i in range(num_zones)]
+        if num_zones == 1:
+            self.set_zone(0, 0, self.modules - 1)
+
+    def set_zone(self, z: int, module_start: int, module_end: int) -> None:
+        """Parola's setZone(): zone `z` covers modules module_start to
+        module_end (inclusive, 0 = leftmost). Zones may not overlap, and a
+        zone can only be moved while it is done."""
+        zone = self.zone(z)
+        if not 0 <= module_start <= module_end < self.modules:
+            raise ValueError(
+                f"zone {z}: modules {module_start}..{module_end} not within "
+                f"0..{self.modules - 1} (or start after end)")
+        for other in self.zones:
+            if other is zone or other.modules is None:
+                continue
+            a, b = other.modules
+            if module_start <= b and a <= module_end:
+                raise ValueError(
+                    f"zone {z}: modules {module_start}..{module_end} "
+                    f"overlap zone {other.index} ({a}..{b})")
+        if not zone.done:
+            raise RuntimeError(f"zone {z} is running; it can only be moved "
+                               f"when it is done")
+        zone.place(module_start, module_end, self.modules)
+
+    def zone(self, z: int) -> Zone:
+        if not 0 <= z < len(self.zones):
+            raise IndexError(f"no zone {z}")
+        return self.zones[z]
+
+    def set_font(self, z: int, font_name: str = "cp437",
+                 ttf_path: Optional[str] = None, ttf_size: int = 8,
+                 ttf_y: int = 0, bdf_path: Optional[str] = None) -> None:
+        """Use another font in zone `z` (from the next message on)."""
+        self.zone(z).set_renderer(TextRenderer(
+            self.W, self.H, font_name=font_name, ttf_path=ttf_path,
+            ttf_size=ttf_size, ttf_y=ttf_y, bdf_path=bdf_path))
+
+    def set_speed(self, z: int, speed: float) -> None:
+        """Speed factor of zone `z` (1.0 normal, 2.0 twice as fast)."""
+        if speed <= 0:
+            raise ValueError("speed must be greater than 0")
+        self.zone(z).speed = speed
 
     # --------------------------------------------------------- input ---
     def post(self, msg: Union[Message, str], zone: int = 0) -> None:
         """Queue a message for a zone. Safe to call from any thread.
         Raises KeyError for unknown effect names, IndexError for unknown
-        zones."""
+        zones, ValueError for zones without modules."""
         if isinstance(msg, str):
             msg = Message(msg)
         msg.validate()
-        if not 0 <= zone < len(self.zones):
-            raise IndexError(f"no zone {zone}")
+        if not self.zone(zone).assigned:
+            raise ValueError(f"zone {zone} has no modules; call set_zone()")
         self._inbox.put((zone, msg))
         self._wake.set()
+
+    def display_zone_text(self, z: int, text: str, effect_in: str = "print",
+                          effect_out: Optional[str] = None,
+                          pause: float = 1.0,
+                          delay: float = BASE_DELAY) -> None:
+        """Like Parola's displayZoneText(), but the text waits in the
+        zone's queue instead of replacing the running one."""
+        self.post(Message(text, effect_in, effect_out, pause, delay), z)
 
     def _drain_inbox(self) -> None:
         while True:
@@ -246,6 +403,38 @@ class Animator:
             except queue.Empty:
                 return
             self.zones[zone].enqueue(msg)
+
+    # ------------------------------------------------------ control ---
+    def _selected(self, z: Optional[int]) -> List[Zone]:
+        return list(self.zones) if z is None else [self.zone(z)]
+
+    def zone_done(self, z: int) -> bool:
+        """Parola's getZoneStatus(): True if zone `z` has nothing running
+        and nothing waiting."""
+        self._drain_inbox()
+        return self.zone(z).done
+
+    def clear(self, z: Optional[int] = None) -> None:
+        """Blank one zone (or all) now; shown with the next tick."""
+        for zone in self._selected(z):
+            zone.clear()
+
+    def reset(self, z: Optional[int] = None) -> None:
+        """Restart the current message of one zone (or all)."""
+        for zone in self._selected(z):
+            zone.reset()
+
+    def suspend(self, flag: bool, z: Optional[int] = None) -> None:
+        """Freeze (True) or continue (False) one zone (or all)."""
+        now = self._clock()
+        for zone in self._selected(z):
+            zone.suspend(flag, now)
+
+    def synch_zone_start(self) -> None:
+        """Parola's synchZoneStart(): all zones take their next step on
+        the same tick and keep in step from there."""
+        for zone in self.zones:
+            zone.resync()
 
     # --------------------------------------------------------- output ---
     def tick(self) -> bool:
@@ -257,13 +446,16 @@ class Animator:
         changed = False
         contrast: Optional[int] = None
         for z in self.zones:
+            if z.dirty:
+                changed = True
+                z.dirty = False
             due = z.due(now)
-            if due is None or due > now:
+            if due is None or due > now + TICK_TOLERANCE:
                 continue
             step = z.advance(now)
             if step is not None:
                 changed |= step.image is not None
-                if step.contrast is not None:
+                if step.contrast is not None and z.owns_contrast:
                     contrast = step.contrast
         if changed:
             self.device.display(self.frame())
@@ -275,7 +467,8 @@ class Animator:
         """The whole display as the zones currently show it."""
         img = Image.new("1", (self.W, self.H), 0)
         for z in self.zones:
-            img.paste(z.image, (z.x0, 0))
+            if z.assigned:
+                img.paste(z.image, (z.x0, 0))
         return img
 
     @property
@@ -284,10 +477,10 @@ class Animator:
 
     def next_deadline(self) -> Optional[float]:
         """When tick() next has something to do, or None if all zones are
-        done (only post() can create new work then)."""
-        if not self._inbox.empty():
-            return self._clock()
+        done (or suspended); only post() can create new work then."""
         now = self._clock()
+        if not self._inbox.empty() or any(z.dirty for z in self.zones):
+            return now
         dues = [d for d in (z.due(now) for z in self.zones) if d is not None]
         return min(dues) if dues else None
 
@@ -305,7 +498,8 @@ class Animator:
 
     def run_until_done(self) -> None:
         """Blocking: tick until all queued messages are done. Uses the
-        injected sleep, so it also runs instantly with a FakeClock."""
+        injected sleep, so it also runs instantly with a FakeClock.
+        Returns early if only suspended zones are left."""
         while not self.tick():
             deadline = self.next_deadline()
             if deadline is None:

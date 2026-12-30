@@ -76,8 +76,37 @@ def random_dots(d: Canvas, old: Img, new: Img, delay: float,
         yield Step(f.copy(), delay)
 
 
+# 4x4 Bayer matrix: thresholds 0..15 for an ordered dither
+_BAYER = ((0, 8, 2, 10), (12, 4, 14, 6), (3, 11, 1, 9), (15, 7, 13, 5))
+DITHER_LEVELS = 16
+
+
+def dither_mask(d: Canvas, level: int) -> Img:
+    """Mask with about level/16 of the pixels set (0 = none, 16 = all)."""
+    m = Image.new("1", (d.W, d.H), 0)
+    px = m.load()
+    for y in range(d.H):
+        row = _BAYER[y % 4]
+        for x in range(d.W):
+            if row[x % 4] < level:
+                px[x, y] = 1
+    return m
+
+
 def fade(d: Canvas, old: Img, new: Img, delay: float) -> Steps:
-    """Parola's PA_FADE: fade out via brightness, swap images, fade in."""
+    """Parola's PA_FADE: fade out via brightness, swap images, fade in.
+
+    The device brightness applies to the whole display, so a canvas that
+    is only part of it (a zone) fades by dithering instead: fewer and
+    fewer pixels of old stay lit, then more and more of new."""
+    if not d.owns_contrast:
+        for level in range(DITHER_LEVELS, -1, -1):
+            yield Step(ImageChops.logical_and(old, dither_mask(d, level)),
+                       delay * 2)
+        for level in range(0, DITHER_LEVELS + 1):
+            yield Step(ImageChops.logical_and(new, dither_mask(d, level)),
+                       delay * 2)
+        return
     top = d.contrast
     for c in range(top, -1, -1):
         yield Step(contrast=c, delay=delay * 2)

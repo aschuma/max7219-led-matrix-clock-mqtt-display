@@ -16,6 +16,8 @@ Without hardware: one pass, one GIF per effect in the folder out/
 Flow:
     --mode sequence  blank -> text 1 -> text 2 -> blank (default)
     --mode single    text in and out, then Hello/World via random_dots
+    --mode zones     two zones at once: a clock on the left modules,
+                     each effect on the right 3 modules
 """
 from __future__ import annotations
 
@@ -28,12 +30,13 @@ from luma.core.device import device as LumaDevice
 
 from .display import Display
 from .effects import ALIASES, EFFECTS, run_effect
+from .engine import Animator, Message
 from .fonts import BITMAP_FONTS, check_bitmap_font
 from .recording import FakeClock, RecordingDevice, save_gif
 from .sequences import display_sequence, display_text, scroll_text
 from .timing import ANIMATION_SPEED, BASE_DELAY
 
-MODES = ("sequence", "single")
+MODES = ("sequence", "single", "zones")
 
 
 def build_parser(default_speed: float, default_mode: str
@@ -129,6 +132,27 @@ def demo_finale(d: Display, args: argparse.Namespace) -> None:
     scroll_text(d, args.text or "Luma LED Matrix Effects", args.delay)
 
 
+def demo_zones(d: Display, args: argparse.Namespace,
+               names: Sequence[str]) -> None:
+    """Two zones animating independently: a clock on modules 0..n-4 that
+    changes every 2 s, and every effect in turn on the last 3 modules."""
+    if args.cascaded < 4:
+        print("--mode zones needs at least 4 modules", file=sys.stderr)
+        sys.exit(2)
+    last = args.cascaded - 1
+    anim = Animator(d.device, d.renderer, d.contrast, d.speed,
+                    zones=[(0, last - 3), (last - 2, last)], max_queue=None,
+                    clock=d._clock, sleep=d._sleep, set_contrast=False)
+    for name in names:
+        anim.post(Message(args.text2 or "Hi!", name, name, pause=0.5,
+                          delay=args.delay), zone=1)
+    minutes = max(2, len(names) // 2)
+    for i in range(minutes):
+        anim.post(Message(f"12:{34 + i:02d}", "print" if i == 0 else
+                          "scroll_up", pause=2.0, delay=args.delay), zone=0)
+    anim.run_until_done()
+
+
 def record(args: argparse.Namespace, names: Sequence[str]) -> None:
     """One pass without hardware, one GIF per effect."""
     os.makedirs(args.record, exist_ok=True)
@@ -143,6 +167,9 @@ def record(args: argparse.Namespace, names: Sequence[str]) -> None:
         save_gif(dev.frames, path, max_level=args.contrast)
         print(f"{path}\t{len(dev.images)} Frames\t{clock.now:.2f} s")
 
+    if args.mode == "zones":
+        run("zones", lambda d: demo_zones(d, args, names))
+        return
     for name in names:
         run(name, lambda d, n=name: demo_effect(d, args, n))
     run("finale", lambda d: demo_finale(d, args))
@@ -184,6 +211,9 @@ def main(argv: Optional[List[str]] = None,
 
     try:
         while True:
+            if args.mode == "zones":
+                demo_zones(d, args, names)
+                continue
             for name in names:
                 demo_effect(d, args, name)
             demo_finale(d, args)

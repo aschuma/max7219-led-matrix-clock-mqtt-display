@@ -21,7 +21,9 @@ class Canvas(Protocol):
     """What an effect needs to know about the area it animates."""
     W: int
     H: int
-    contrast: int  # base brightness that fade returns to
+    contrast: int        # base brightness that fade returns to
+    owns_contrast: bool  # True if the canvas is the whole display, so an
+                         # effect may change the device brightness
 
     def blank(self) -> Img: ...
 

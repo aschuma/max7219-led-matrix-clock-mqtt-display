@@ -129,6 +129,16 @@ while True:
 
 `post()` is safe to call from other threads (e.g. paho-mqtt callbacks); call `tick()` from one thread only.
 
+Split the display into zones of whole modules, each with its own queue, font and speed. For example a clock on modules 0–4 and messages on modules 5–7:
+
+```python
+anim = Animator(device, zones=[(0, 4), (5, 7)])
+anim.post(Message("12:34"), zone=0)
+anim.post(Message("21°C", effect_in="blinds", effect_out="fade"), zone=1)
+```
+
+Try it: `python -m ledfx.demo --mode zones` (or add `--record out/` for a GIF).
+
 Without hardware, write one animated GIF per effect (runs instantly, frame timings match the hardware):
 
 ```bash

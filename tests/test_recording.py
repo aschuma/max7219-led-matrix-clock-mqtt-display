@@ -46,3 +46,9 @@ def test_demo_rejects_unknown_effect(tmp_path):
     with pytest.raises(SystemExit) as e:
         main(["--record", str(tmp_path), "--effects", "nope"])
     assert e.value.code == 2
+
+
+def test_demo_zones_mode(tmp_path):
+    main(["--record", str(tmp_path), "--mode", "zones",
+          "--effects", "wipe", "fade"])
+    assert os.listdir(tmp_path) == ["zones.gif"]
