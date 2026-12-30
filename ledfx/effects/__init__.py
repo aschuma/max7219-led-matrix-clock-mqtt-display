@@ -5,47 +5,110 @@ Effect names follow Parola where an effect has a Parola counterpart
 ALIASES; each one logs a warning the first time it is used.
 
 Effects are generators of `Step`s (see base.py). `run_effect` plays one
-on a Display and blocks; `engine.Animator` plays them without blocking."""
+on a Display and blocks; `engine.Animator` plays them without blocking.
+
+EFFECT_INFO describes each effect: its entry and its exit (the same
+function for most; the Parola effects in parola.py have their own exit),
+its category and whether it changes the brightness."""
 from __future__ import annotations
 
 import logging
 import random
-from typing import Callable, Dict, Protocol, Set, Tuple
+from dataclasses import dataclass
+from typing import Callable, Dict, Optional, Protocol, Set, Tuple
 
 from ..timing import BASE_DELAY
 from .base import (Canvas, Effect, Img, Rect, Step, Steps, Surface, blend,
                    mask_from)
 from .misc import (blinds, checker, dissolve, fade, interlace, mesh,
                    random_dots)
+from . import parola
 from .openclose import closing, opening
+from .parola import no_effect, two_way
 from .scroll import scroll_down, scroll_left, scroll_right, scroll_up
 from .wipe import (print_, wipe, wipe_cursor, wipe_cursor_down, wipe_down,
                    wipe_right_to_left, wipe_up)
 
 log = logging.getLogger("ledfx")
 
+
+@dataclass(frozen=True)
+class EffectInfo:
+    """What an effect is and how to run it.
+
+    enter:          old image -> text (also used for a change of text)
+    exit:           text -> blank
+    category:       group, like Parola's ENA_* switches
+    uses_contrast:  changes the brightness (only on a zone covering the
+                    whole display; elsewhere it dithers)
+    in_random:      may be picked by "random"
+    """
+    name: str
+    enter: Effect
+    exit: Effect
+    category: str
+    uses_contrast: bool = False
+    in_random: bool = True
+
+    @property
+    def description(self) -> str:
+        return (self.enter.__doc__ or "").strip().split("\n")[0]
+
+
+def _same(name: str, effect: Effect, category: str, **kw: bool
+          ) -> EffectInfo:
+    return EffectInfo(name, effect, effect, category, **kw)
+
+
+def _pair(name: str, category: str, **kw: bool) -> EffectInfo:
+    enter = getattr(parola, f"{name}_in")
+    exit_ = getattr(parola, f"{name}_out")
+    return EffectInfo(name, enter, exit_, category, **kw)
+
+
+EFFECT_INFO: Dict[str, EffectInfo] = {i.name: i for i in [
+    _same("print", print_, "basic"),
+    _same("wipe", wipe, "wipe"),
+    _same("wipe_rl", wipe_right_to_left, "wipe"),
+    _same("wipe_up", wipe_up, "wipe"),
+    _same("wipe_down", wipe_down, "wipe"),
+    _same("wipe_cursor", wipe_cursor, "wipe"),
+    _same("wipe_cursor_down", wipe_cursor_down, "wipe"),
+    _same("opening", opening, "open_close"),
+    _same("closing", closing, "open_close"),
+    _pair("opening_cursor", "open_close"),
+    _pair("closing_cursor", "open_close"),
+    _same("scroll_left", scroll_left, "scroll"),
+    _same("scroll_right", scroll_right, "scroll"),
+    _same("scroll_up", scroll_up, "scroll"),
+    _same("scroll_down", scroll_down, "scroll"),
+    _pair("scroll_up_left", "diagonal"),
+    _pair("scroll_up_right", "diagonal"),
+    _pair("scroll_down_left", "diagonal"),
+    _pair("scroll_down_right", "diagonal"),
+    _pair("scan_horiz", "scan"),
+    _pair("scan_horizx", "scan"),
+    _pair("scan_vert", "scan"),
+    _pair("scan_vertx", "scan"),
+    _pair("grow_up", "grow"),
+    _pair("grow_down", "grow"),
+    _pair("slice", "slice"),
+    _same("mesh", mesh, "mesh"),
+    _same("blinds", blinds, "blinds"),
+    _same("dissolve", dissolve, "dissolve"),
+    _same("random_dots", random_dots, "dissolve"),
+    _same("fade", fade, "fade", uses_contrast=True),
+    _same("checker", checker, "mesh"),
+    _same("interlace", interlace, "blinds"),
+    _same("no_effect", no_effect, "basic", in_random=False),
+]}
+
+# name -> effect function. Effects with their own exit are one function
+# that picks the exit when old shows something and new is blank.
 EFFECTS: Dict[str, Effect] = {
-    "print": print_,
-    "wipe": wipe,
-    "wipe_rl": wipe_right_to_left,
-    "wipe_up": wipe_up,
-    "wipe_down": wipe_down,
-    "wipe_cursor": wipe_cursor,
-    "wipe_cursor_down": wipe_cursor_down,
-    "opening": opening,
-    "closing": closing,
-    "scroll_left": scroll_left,
-    "scroll_right": scroll_right,
-    "scroll_up": scroll_up,
-    "scroll_down": scroll_down,
-    "mesh": mesh,
-    "blinds": blinds,
-    "dissolve": dissolve,
-    "random_dots": random_dots,
-    "fade": fade,
-    "checker": checker,
-    "interlace": interlace,
-}
+    name: info.enter if info.enter is info.exit
+    else two_way(info.enter, info.exit)
+    for name, info in EFFECT_INFO.items()}
 
 # Old name -> (current name, note). Aliases are not picked by "random".
 ALIASES: Dict[str, Tuple[str, str]] = {
@@ -53,11 +116,6 @@ ALIASES: Dict[str, Tuple[str, str]] = {
     "push_right": ("scroll_right", "renamed to match Parola"),
     "push_up": ("scroll_up", "renamed to match Parola"),
     "push_down": ("scroll_down", "renamed to match Parola"),
-    # Temporary until Parola's real versions exist (plan, phase 8)
-    "slice": ("mesh", "the old 'slice' was Parola's MESH; "
-                      "'slice' will become Parola's SLICE"),
-    "scan_horiz": ("wipe_cursor", "will become Parola's SCAN_HORIZ"),
-    "scan_vert": ("wipe_cursor_down", "will become Parola's SCAN_VERT"),
 }
 
 _warned: Set[str] = set()
@@ -78,12 +136,24 @@ def resolve_effect(name: str) -> str:
     raise KeyError(name)
 
 
-def get_effect(name: str) -> Effect:
-    """The effect for `name` (old names allowed); "random" picks one of
-    EFFECTS at random. Raises KeyError for unknown names."""
+def effect_info(name: str) -> EffectInfo:
+    """The EffectInfo for `name` (old names allowed); "random" picks one
+    at random (not no_effect). Raises KeyError for unknown names."""
     if name == "random":
-        name = random.choice(list(EFFECTS))
-    return EFFECTS[resolve_effect(name)]
+        name = random.choice([n for n, i in EFFECT_INFO.items()
+                              if i.in_random])
+    return EFFECT_INFO[resolve_effect(name)]
+
+
+def get_effect(name: str, exiting: Optional[bool] = None) -> Effect:
+    """The effect for `name` (old names allowed); "random" picks one at
+    random. exiting=True/False: the exit or the entry implementation;
+    None: one function that decides from the images. Raises KeyError for
+    unknown names."""
+    info = effect_info(name)
+    if exiting is None:
+        return EFFECTS[info.name]
+    return info.exit if exiting else info.enter
 
 
 class Player(Canvas, Protocol):
@@ -93,10 +163,11 @@ class Player(Canvas, Protocol):
 
 
 def run_effect(d: Player, name: str, old: Img, new: Img,
-               delay: float = BASE_DELAY) -> None:
+               delay: float = BASE_DELAY,
+               exiting: Optional[bool] = None) -> None:
     """Play effect `name` on `d` and return when it is done.
-    "random" picks one at random."""
-    d.play(get_effect(name)(d, old, new, delay))
+    "random" picks one at random; see get_effect for `exiting`."""
+    d.play(get_effect(name, exiting)(d, old, new, delay))
 
 
 BlockingEffect = Callable[..., None]
@@ -112,11 +183,24 @@ def blocking(effect: Effect) -> BlockingEffect:
     return run
 
 
+# Functions for the two-way Parola effects, by name
+opening_cursor = EFFECTS["opening_cursor"]
+closing_cursor = EFFECTS["closing_cursor"]
+scroll_up_left = EFFECTS["scroll_up_left"]
+scroll_up_right = EFFECTS["scroll_up_right"]
+scroll_down_left = EFFECTS["scroll_down_left"]
+scroll_down_right = EFFECTS["scroll_down_right"]
+scan_horiz = EFFECTS["scan_horiz"]
+scan_horizx = EFFECTS["scan_horizx"]
+scan_vert = EFFECTS["scan_vert"]
+scan_vertx = EFFECTS["scan_vertx"]
+grow_up = EFFECTS["grow_up"]
+grow_down = EFFECTS["grow_down"]
+slice_ = EFFECTS["slice"]
+
 # Old Python names, for code that imports the functions directly
-slice_ = mesh
 push_left, push_right = scroll_left, scroll_right
 push_up, push_down = scroll_up, scroll_down
-scan_horiz, scan_vert = wipe_cursor, wipe_cursor_down
 
 __all__ = [
     "ALIASES", "EFFECTS", "BlockingEffect", "Canvas", "Effect", "Img",
@@ -126,8 +210,11 @@ __all__ = [
     "wipe_cursor", "wipe_cursor_down", "opening", "closing",
     "scroll_left", "scroll_right", "scroll_up", "scroll_down",
     "mesh", "blinds", "dissolve", "random_dots", "fade", "checker",
-    "interlace",
+    "interlace", "no_effect", "opening_cursor", "closing_cursor",
+    "scroll_up_left", "scroll_up_right", "scroll_down_left",
+    "scroll_down_right", "scan_horiz", "scan_horizx", "scan_vert",
+    "scan_vertx", "grow_up", "grow_down", "slice_",
+    "EFFECT_INFO", "EffectInfo", "effect_info", "two_way",
     # old names
-    "slice_", "push_left", "push_right", "push_up", "push_down",
-    "scan_horiz", "scan_vert",
+    "push_left", "push_right", "push_up", "push_down",
 ]

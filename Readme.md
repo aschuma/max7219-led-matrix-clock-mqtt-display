@@ -105,13 +105,15 @@ Submit MQTT events using `display/` as the base path. The payload should be form
 
 ## ✨ Text Effects (`ledfx`)
 
-The `ledfx` package ports text effects from the Arduino library [MD_Parola](https://github.com/MajicDesigns/MD_Parola) to luma (wipe, scroll, opening/closing, blinds, dissolve, fade, …). `led_effects.py` and `led_effects2.py` are thin wrappers around it that keep the old API and demos. The roadmap is in [docs/parola-port-plan.md](docs/parola-port-plan.md).
+The `ledfx` package ports text effects from the Arduino library [MD_Parola](https://github.com/MajicDesigns/MD_Parola) to luma (wipe, scroll, diagonal scroll, opening/closing with cursor, scan, grow, slice, mesh, blinds, dissolve, fade, …). `led_effects.py` and `led_effects2.py` are thin wrappers around it that keep the old API and demos. The roadmap is in [docs/parola-port-plan.md](docs/parola-port-plan.md).
 
 Run the demo on the display:
 
 ```bash
 python -m ledfx.demo --effects wipe dissolve slice
 ```
+
+Effects: `print`, `wipe`, `wipe_rl`, `wipe_up`, `wipe_down`, `wipe_cursor`, `wipe_cursor_down`, `opening`, `closing`, `opening_cursor`, `closing_cursor`, `scroll_left`, `scroll_right`, `scroll_up`, `scroll_down`, `scroll_up_left`, `scroll_up_right`, `scroll_down_left`, `scroll_down_right`, `scan_horiz`, `scan_horizx`, `scan_vert`, `scan_vertx`, `grow_up`, `grow_down`, `slice`, `mesh`, `blinds`, `dissolve`, `random_dots`, `fade`, `checker`, `interlace`, `no_effect` and `random`. Like in Parola, the scan, grow, diagonal, cursor and slice effects leave differently from how they enter (`ledfx.EFFECT_INFO` describes each effect).
 
 Use it without blocking, for example next to the clock or from an MQTT callback. Messages wait in a queue and never interrupt each other:
 

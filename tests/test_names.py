@@ -57,8 +57,7 @@ def test_aliases_point_to_registered_effects():
 
 
 @pytest.mark.parametrize("old,new", [("push_left", "scroll_left"),
-                                     ("slice", "mesh"),
-                                     ("scan_horiz", "wipe_cursor")])
+                                     ("push_down", "scroll_down")])
 def test_old_names_play_the_same_frames(old, new):
     a, dev_a, _ = make_display()
     b, dev_b, _ = make_display()
@@ -87,9 +86,10 @@ def test_current_names_do_not_warn(caplog):
 
 def test_old_python_names_still_importable():
     assert ledfx.push_left is ledfx.scroll_left
-    assert ledfx.slice_ is ledfx.mesh
-    assert ledfx.scan_horiz is ledfx.wipe_cursor
-    assert ledfx.scan_vert is ledfx.wipe_cursor_down
+    # since phase 8 these names mean Parola's effects
+    assert ledfx.slice_ is ledfx.EFFECTS["slice"]
+    assert ledfx.scan_horiz is ledfx.EFFECTS["scan_horiz"]
+    assert ledfx.scan_vert is ledfx.EFFECTS["scan_vert"]
 
 
 def test_demo_accepts_old_names(tmp_path):

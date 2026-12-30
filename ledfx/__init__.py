@@ -17,43 +17,29 @@ Modules:
 
 Plan for the next steps: docs/parola-port-plan.md
 """
+from . import effects as _effects
 from .display import Display
-from .effects import (ALIASES, EFFECTS, Canvas, Effect, Img, Rect, Step,
-                      Steps, Surface, blend, blinds, blocking, checker,
-                      closing, dissolve, fade, get_effect, interlace,
-                      mask_from, mesh, opening, print_, push_down, push_left,
-                      push_right, push_up, random_dots, resolve_effect,
-                      run_effect, scan_horiz, scan_vert, scroll_down,
-                      scroll_left, scroll_right, scroll_up, slice_, wipe,
-                      wipe_cursor, wipe_cursor_down, wipe_down,
-                      wipe_right_to_left, wipe_up)
+from .effects import *  # noqa: F401,F403  (all effects and helpers)
 from .engine import Animator, Message, Playlist, Source, State, Zone
-from .fonts import (BITMAP_FONTS, check_bitmap_font, load_bitmap_font,
+from .fonts import (BITMAP_FONTS, ParolaFont, check_bitmap_font,
+                    load_bitmap_font, load_parola_fonts, parse_parola_font,
                     prepare_bitmap_text)
-from .sources import ClockSource
-from .fonts import ParolaFont, load_parola_fonts, parse_parola_font
 from .glyphs import ICONS, from_art
 from .render import (CENTER, LEFT, RIGHT, RenderedText, TextRenderer,
                      check_align)
 from .sequences import (display_sequence, display_text, marquee,
                         scroll_text)
+from .sources import ClockSource
 from .timing import ANIMATION_SPEED, BASE_DELAY, Pacer
 from .transform import FLIP_LR, FLIP_UD, ZoneLook
 
-__all__ = [
-    "ALIASES", "ANIMATION_SPEED", "Animator", "CENTER", "LEFT", "RIGHT",
-    "RenderedText", "check_align", "ParolaFont", "load_parola_fonts",
-    "parse_parola_font", "ICONS", "from_art", "ClockSource", "Playlist", "Source", "FLIP_LR", "FLIP_UD", "ZoneLook", "BASE_DELAY", "BITMAP_FONTS",
-    "Canvas", "Display", "EFFECTS", "Effect", "Img", "Message", "Pacer",
-    "Rect", "State", "Step", "Steps", "Surface", "TextRenderer", "Zone",
-    "blend", "blocking", "get_effect", "blinds", "check_bitmap_font", "checker", "closing",
-    "display_sequence", "display_text", "dissolve", "fade", "interlace",
-    "load_bitmap_font", "marquee", "mask_from", "mesh", "opening",
-    "prepare_bitmap_text", "print_", "random_dots", "resolve_effect",
-    "run_effect", "scroll_down", "scroll_left", "scroll_right", "scroll_text",
-    "scroll_up", "wipe", "wipe_cursor", "wipe_cursor_down", "wipe_down",
-    "wipe_right_to_left", "wipe_up",
-    # old names
-    "push_down", "push_left", "push_right", "push_up", "scan_horiz",
-    "scan_vert", "slice_",
+__all__ = list(_effects.__all__) + [
+    "ANIMATION_SPEED", "BASE_DELAY", "BITMAP_FONTS", "CENTER", "LEFT",
+    "RIGHT", "FLIP_LR", "FLIP_UD", "ICONS",
+    "Animator", "ClockSource", "Display", "Message", "Pacer", "ParolaFont",
+    "Playlist", "RenderedText", "Source", "State", "TextRenderer", "Zone",
+    "ZoneLook",
+    "check_align", "check_bitmap_font", "display_sequence", "display_text",
+    "from_art", "load_bitmap_font", "load_parola_fonts", "marquee",
+    "parse_parola_font", "prepare_bitmap_text", "scroll_text",
 ]

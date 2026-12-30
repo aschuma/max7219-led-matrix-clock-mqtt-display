@@ -22,7 +22,13 @@ RENAMED = {
     "push_right": "scroll_right", "push_up": "scroll_up",
     "push_down": "scroll_down",
 }
-NEW_WITHOUT_REFERENCE = {"dissolve", "blinds"}
+NEW_WITHOUT_REFERENCE = {
+    "dissolve", "blinds",                          # phase 7
+    "no_effect", "opening_cursor", "closing_cursor", "scroll_up_left",
+    "scroll_up_right", "scroll_down_left", "scroll_down_right",
+    "scan_horiz", "scan_horizx", "scan_vert", "scan_vertx", "grow_up",
+    "grow_down", "slice",                          # phase 8
+}
 
 GOLDEN = json.load(open(os.path.join(os.path.dirname(__file__), "data",
                                      "golden_digests.json")))

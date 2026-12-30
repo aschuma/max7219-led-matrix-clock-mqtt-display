@@ -215,6 +215,11 @@ Steps: an `ALIASES` dict in `run_effect`; log a deprecation warning once per old
 
 ## Phase 8: Missing effects and entry/exit asymmetry
 
+> **Status: done (2026-12-30).** `effects/parola.py` ports PA_SCAN_HORIZ(X), PA_SCAN_VERT(X), PA_GROW_UP/DOWN, the four diagonal scrolls, PA_OPENING/CLOSING_CURSOR, PA_SLICE and PA_NO_EFFECT, each with its own entry and exit (`<name>_in`/`<name>_out`), converted from Parola's right-to-left column numbering. `EFFECT_INFO` (`EffectInfo`: enter, exit, category, uses_contrast, in_random, description) is the registry; the engine runs `exit` for `effect_out`; `EFFECTS[name]` stays one function (`two_way` picks the exit when old shows something and new is blank); `get_effect(name, exiting)` and `run_effect(..., exiting=)` choose explicitly. "random" never picks `no_effect`.
+> Differences from Parola: text limits come from the lit columns of the text (bounding box) instead of `_limitLeft/_limitRight`; scans always run left to right (Parola reverses them for PA_RIGHT and its right-aligned scan exit stops after one frame); every exit ends blank (Parola's X variants leave the text standing); slice moves `SLICE_PIXELS` = 3 columns per step at 0.75× the delay (a full display needs ~1000 one-column steps in Parola), and skips empty columns without spending a step; the 8-frame vertical effects use 3× the delay, like `scroll_up`. Kept as they were: the existing scroll effects (they already leave in the direction they came from), `opening`/`closing` (full width, golden frames).
+> **Changed meaning:** the old names `slice`, `scan_horiz` and `scan_vert` (aliases since phase 7) and the Python names `slice_`, `scan_horiz`, `scan_vert` now are Parola's effects. The aliases are gone; use `mesh`, `wipe_cursor`, `wipe_cursor_down` for the old look.
+> Not done: a per-effect default speed in the metadata (the delay factors are built into the effects).
+
 ### 8a. Entry and exit as separate implementations
 - Each effect may provide `enter(blank → text)`, `exit(text → blank)` and, optionally, `change(a → b)`.
 - If one is missing, fall back to the current blend logic.

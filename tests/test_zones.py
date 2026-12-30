@@ -247,6 +247,8 @@ def test_fade_in_full_zone_uses_brightness():
 
 @pytest.mark.parametrize("name", sorted(EFFECTS))
 def test_every_effect_works_in_a_narrow_zone(name):
+    if name == "no_effect":
+        pytest.skip("shows nothing; see test_parola_effects")
     anim, dev, _ = make(zones=[(0, 4), (5, 7)])
     random.seed(4)
     anim.post(Message("Abc", name, name, pause=0), zone=1)

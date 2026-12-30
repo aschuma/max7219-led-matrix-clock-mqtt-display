@@ -403,7 +403,8 @@ class Zone:
         delay = msg.delay_in if state is State.IN else msg.delay_out
         if delay is None:
             delay = msg.delay
-        self._steps = get_effect(effect_name)(self, self.image, new, delay)
+        effect = get_effect(effect_name, exiting=state is State.OUT)
+        self._steps = effect(self, self.image, new, delay)
         self.state = state
 
 

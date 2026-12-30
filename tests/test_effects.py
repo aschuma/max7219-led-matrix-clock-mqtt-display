@@ -21,6 +21,9 @@ def test_effect_rules(name, pair, width):
     random.seed(1)
     run_effect(d, name, old, new)
 
+    if name == "no_effect":                  # by design: nothing happens
+        assert dev.images == []
+        return
     assert dev.images, "at least one frame"
     assert dev.images[-1].tobytes() == new.tobytes(), "ends showing new"
     assert all(img.size == (width, 8) for img in dev.images)
