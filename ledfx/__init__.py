@@ -6,6 +6,7 @@ Modules:
     display    Display: device + renderer + frame timing, blocking play()
     engine     Animator, Message: non-blocking playback with message queues
     timing     ANIMATION_SPEED, BASE_DELAY, Pacer
+    transform  flip and invert (FLIP_UD, FLIP_LR, ZoneLook)
     effects    all effects (generators of Steps), EFFECTS, run_effect
     sequences  scroll_text, display_text, display_sequence
     recording  FakeClock, RecordingDevice, save_gif (no hardware needed)
@@ -31,10 +32,11 @@ from .render import (CENTER, LEFT, RIGHT, RenderedText, TextRenderer,
 from .sequences import (display_sequence, display_text, marquee,
                         scroll_text)
 from .timing import ANIMATION_SPEED, BASE_DELAY, Pacer
+from .transform import FLIP_LR, FLIP_UD, ZoneLook
 
 __all__ = [
     "ALIASES", "ANIMATION_SPEED", "Animator", "CENTER", "LEFT", "RIGHT",
-    "RenderedText", "check_align", "BASE_DELAY", "BITMAP_FONTS",
+    "RenderedText", "check_align", "FLIP_LR", "FLIP_UD", "ZoneLook", "BASE_DELAY", "BITMAP_FONTS",
     "Canvas", "Display", "EFFECTS", "Effect", "Img", "Message", "Pacer",
     "Rect", "State", "Step", "Steps", "Surface", "TextRenderer", "Zone",
     "blend", "blocking", "get_effect", "blinds", "check_bitmap_font", "checker", "closing",

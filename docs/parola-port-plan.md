@@ -133,6 +133,8 @@ Suggested order: **0 → 7 → 1 → 2 → 3 → 4 → 9 → 5 → 8 → 6**.
 
 ## Phase 4: Flip and invert
 
+> **Status: done (2026-12-30).** `ledfx/transform.py` (`ZoneLook`, `FLIP_UD`, `FLIP_LR`) is applied to each zone's finished frame when the display image is assembled, so every effect works flipped, mirrored and inverted (tested for all effects). Engine: `set_invert`/`get_invert`, `set_zone_effect`/`get_zone_effect`; a change redraws the zone at the next tick even without a message. The blocking `Display` has the same `look` (also used by `display_text`/`display_sequence`). Demo flags: `--invert`, `--flip-ud`, `--flip-lr`.
+
 Apply these as a final step per zone, after the effect has produced its frame:
 
 - `FLIP_UD`: `ImageOps.flip`

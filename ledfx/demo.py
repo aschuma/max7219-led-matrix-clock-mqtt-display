@@ -71,6 +71,12 @@ def build_parser(default_speed: float, default_mode: str
     ap.add_argument("--text2", default=None,
                     help="Second demo text in sequence mode "
                          "(default: 'Abc 0123')")
+    ap.add_argument("--invert", action="store_true",
+                    help="Show everything inverted (lit and dark swapped)")
+    ap.add_argument("--flip-ud", action="store_true",
+                    help="Show everything upside down")
+    ap.add_argument("--flip-lr", action="store_true",
+                    help="Show everything mirrored")
     ap.add_argument("--record", metavar="DIR", default=None,
                     help="Without hardware: write one pass as GIFs "
                          "(one GIF per effect) to DIR")
@@ -97,14 +103,18 @@ def open_hardware(args: argparse.Namespace) -> LumaDevice:
 def make_display(args: argparse.Namespace, device: LumaDevice,
                  **timing: object) -> Display:
     try:
-        return Display(device, args.contrast, font_name=args.font,
-                       ttf_path=args.ttf, ttf_size=args.ttf_size,
-                       ttf_y=args.ttf_y, bdf_path=args.bdf,
-                       speed=args.speed, **timing)  # type: ignore[arg-type]
+        d = Display(device, args.contrast, font_name=args.font,
+                    ttf_path=args.ttf, ttf_size=args.ttf_size,
+                    ttf_y=args.ttf_y, bdf_path=args.bdf,
+                    speed=args.speed, **timing)  # type: ignore[arg-type]
     except Exception as exc:  # broken or unreadable font file
         print(f"Could not load font: "
               f"{args.bdf or args.ttf}: {exc}", file=sys.stderr)
         sys.exit(4)
+    d.look.invert = args.invert
+    d.look.flip_ud = args.flip_ud
+    d.look.flip_lr = args.flip_lr
+    return d
 
 
 def demo_effect(d: Display, args: argparse.Namespace, name: str) -> None:
@@ -143,6 +153,8 @@ def demo_zones(d: Display, args: argparse.Namespace,
     anim = Animator(d.device, d.renderer, d.contrast, d.speed,
                     zones=[(0, last - 3), (last - 2, last)], max_queue=None,
                     clock=d._clock, sleep=d._sleep, set_contrast=False)
+    for zone in anim.zones:
+        zone.look = d.look
     for name in names:
         anim.post(Message(args.text2 or "Hi!", name, name, pause=0.5,
                           delay=args.delay), zone=1)

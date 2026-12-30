@@ -15,6 +15,7 @@ from luma.core.device import device as LumaDevice
 from .effects.base import Step
 from .render import CENTER, TextRenderer
 from .timing import ANIMATION_SPEED, Clock, Pacer, Sleep
+from .transform import ZoneLook
 
 Img = Image.Image
 
@@ -35,6 +36,9 @@ class Display:
         self.speed: float = speed
         self.contrast: int = contrast
         self.owns_contrast: bool = True   # the Display is the whole device
+        # invert / flip_ud / flip_lr for everything shown (Parola's
+        # setInvert and setZoneEffect on a single zone)
+        self.look = ZoneLook()
         self.renderer = TextRenderer(self.W, self.H, font_name=font_name,
                                      ttf_path=ttf_path, ttf_size=ttf_size,
                                      ttf_y=ttf_y, bdf_path=bdf_path)
@@ -60,7 +64,7 @@ class Display:
     # ------------------------------------------------- direct output ---
     def show(self, img: Img) -> None:
         """Show an image immediately, without waiting."""
-        self.device.display(img)
+        self.device.display(self.look.apply(img))
 
     def wait(self, seconds: float) -> None:
         """Wait an animation delay, scaled by the speed."""

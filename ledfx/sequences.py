@@ -29,6 +29,7 @@ def scroll_text(d: Display, msg: str, delay: float = BASE_DELAY) -> None:
 def _run(d: Display, messages: Sequence[Message],
          current: Optional[Img]) -> Img:
     anim = Animator.for_display(d, max_queue=None, image=current)
+    anim.zones[0].look = d.look
     for m in messages:
         anim.post(m)
     anim.run_until_done()

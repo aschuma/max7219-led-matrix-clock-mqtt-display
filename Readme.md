@@ -144,6 +144,13 @@ anim.post(Message("Living room 21.5°C, humidity 45%", overflow="scroll",
                   effect_out="scroll_left"), zone=1)
 ```
 
+Per zone, the frame can be inverted, turned upside down or mirrored; this works with every effect:
+
+```python
+anim.set_invert(1, True)
+anim.set_zone_effect(1, True, "flip_ud")   # or "flip_lr"
+```
+
 Try it: `python -m ledfx.demo --mode zones` (or add `--record out/` for a GIF).
 
 Without hardware, write one animated GIF per effect (runs instantly, frame timings match the hardware):

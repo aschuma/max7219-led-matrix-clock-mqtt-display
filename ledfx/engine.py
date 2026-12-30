@@ -30,6 +30,8 @@ How it works:
 - Each zone has its own font, speed and timing. `tick()` advances every
   zone whose next step is due by one step, then sends the whole display
   once (like Parola's update(OFF) ... update(ON)).
+- Per zone, the finished frame can be inverted, flipped upside down or
+  mirrored (set_invert, set_zone_effect), with any effect.
 - The device brightness is shared by all zones, so `fade` changes it only
   in a zone that covers the whole display; other zones fade by dithering.
 - `post()` may be called from any thread (e.g. an MQTT callback). All
@@ -56,6 +58,7 @@ from .effects.base import Img, Step, Steps
 from .effects.scroll import scroll_through
 from .render import CENTER, RIGHT, RenderedText, TextRenderer, check_align
 from .timing import ANIMATION_SPEED, BASE_DELAY, Clock, Pacer, Sleep
+from .transform import ZoneLook
 
 if TYPE_CHECKING:
     from .display import Display
@@ -136,6 +139,7 @@ class Zone:
         self.max_queue = max_queue
         self.drop_duplicates = drop_duplicates
         self.align = CENTER
+        self.look = ZoneLook()       # invert / flip, applied in frame()
         self.text: Optional[RenderedText] = None   # text of the message
         self.image: Img = self.blank()
         self.state = State.IDLE
@@ -420,6 +424,26 @@ class Animator:
         a, b = zone.text.extent
         return zone.x0 + a, zone.x0 + b
 
+    def set_invert(self, z: int, invert: bool) -> None:
+        """Parola's setInvert(): show zone `z` inverted (lit and dark
+        swapped)."""
+        zone = self.zone(z)
+        zone.look.invert = invert
+        zone.dirty = True
+
+    def get_invert(self, z: int) -> bool:
+        return self.zone(z).look.invert
+
+    def set_zone_effect(self, z: int, enable: bool, effect: str) -> None:
+        """Parola's setZoneEffect(): turn "flip_ud" (upside down) or
+        "flip_lr" (mirrored) on or off for zone `z`."""
+        zone = self.zone(z)
+        zone.look.set_effect(enable, effect)
+        zone.dirty = True
+
+    def get_zone_effect(self, z: int, effect: str) -> bool:
+        return self.zone(z).look.get_effect(effect)
+
     def set_speed(self, z: int, speed: float) -> None:
         """Speed factor of zone `z` (1.0 normal, 2.0 twice as fast)."""
         if speed <= 0:
@@ -521,7 +545,7 @@ class Animator:
         img = Image.new("1", (self.W, self.H), 0)
         for z in self.zones:
             if z.assigned:
-                img.paste(z.image, (z.x0, 0))
+                img.paste(z.look.apply(z.image), (z.x0, 0))
         return img
 
     @property
