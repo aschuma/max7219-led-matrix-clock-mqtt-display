@@ -5,7 +5,7 @@ text). Attach it with Animator.set_source(zone, source).
 
 Example, a clock on modules 0-4 and messages on 5-7:
     anim = Animator(device, zones=[(0, 4), (5, 7)])
-    anim.set_source(0, ClockSource("%H:%M", effect="scroll_up"))
+    anim.set_source(0, ClockSource("%H:%M", effect="scroll_up", blink=":"))
 """
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from typing import Callable, Optional
 
 from .effects import resolve_effect
 from .engine import Message
+from .render import hidden
 from .timing import BASE_DELAY
 
 
@@ -27,13 +28,18 @@ class ClockSource:
 
     fmt:    strftime format, e.g. "%H:%M" or "%H:%M:%S"
     effect: entry effect for a new minute, e.g. "scroll_up"
+    blink:  characters that blink (dark in the second half of every
+            second), e.g. ":"; they keep their width, so the digits do
+            not move, also with proportional fonts. "" = no blinking.
     now:    returns the current time (for tests)
     """
 
     def __init__(self, fmt: str = "%H:%M", effect: str = "scroll_up",
                  align: Optional[str] = None, delay: float = BASE_DELAY,
+                 blink: str = "",
                  now: Callable[[], datetime] = datetime.now) -> None:
         resolve_effect(effect)
+        self.blink = blink
         self.fmt = fmt
         self.effect = effect
         self.align = align
@@ -45,6 +51,8 @@ class ClockSource:
     def __call__(self) -> Optional[Message]:
         t = self.now()
         text = t.strftime(self.fmt)
+        if self.blink and t.microsecond >= 500_000:
+            text = hidden(text, self.blink)
         if text == self._text:
             return None
         minute = t.strftime("%Y%m%d%H%M")

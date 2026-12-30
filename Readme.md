@@ -113,7 +113,7 @@ Run the demo on the display:
 python -m ledfx.demo --effects wipe dissolve slice
 ```
 
-Effects: `print`, `wipe`, `wipe_rl`, `wipe_up`, `wipe_down`, `wipe_cursor`, `wipe_cursor_down`, `opening`, `closing`, `opening_cursor`, `closing_cursor`, `scroll_left`, `scroll_right`, `scroll_up`, `scroll_down`, `scroll_up_left`, `scroll_up_right`, `scroll_down_left`, `scroll_down_right`, `scan_horiz`, `scan_horizx`, `scan_vert`, `scan_vertx`, `grow_up`, `grow_down`, `slice`, `mesh`, `blinds`, `dissolve`, `random_dots`, `fade`, `checker`, `interlace`, `sprite`, `no_effect` and `random`. Like in Parola, the scan, grow, diagonal, cursor and slice effects leave differently from how they enter (`ledfx.EFFECT_INFO` describes each effect).
+Effects: `print`, `wipe`, `wipe_rl`, `wipe_up`, `wipe_down`, `wipe_cursor`, `wipe_cursor_down`, `opening`, `closing`, `opening_cursor`, `closing_cursor`, `scroll_left`, `scroll_right`, `scroll_up`, `scroll_down`, `scroll_up_left`, `scroll_up_right`, `scroll_down_left`, `scroll_down_right`, `scan_horiz`, `scan_horizx`, `scan_vert`, `scan_vertx`, `grow_up`, `grow_down`, `slice`, `mesh`, `blinds`, `dissolve`, `random_dots`, `fade`, `checker`, `interlace`, `sprite`, `no_effect` and `random`. Like in Parola, the scan, grow, diagonal, cursor and slice effects leave differently from how they enter (`ledfx.EFFECT_INFO` describes each effect). `set_effect_speed("slice", 2.0)` makes one effect faster or slower everywhere.
 
 Use it without blocking, for example next to the clock or from an MQTT callback. Messages wait in a queue and never interrupt each other:
 
@@ -151,7 +151,7 @@ A zone can show the time by itself and loop a playlist; MQTT messages posted in 
 ```python
 from ledfx import ClockSource, Playlist
 
-anim.set_source(0, ClockSource("%H:%M", effect="scroll_up"))  # effect on a new minute
+anim.set_source(0, ClockSource("%H:%M", effect="scroll_up", blink=":"))  # effect on a new minute, blinking colon
 anim.set_playlist(1, Playlist([Message("Weather", "wipe", "wipe"),
                                Message("21°C", "blinds", "fade")]))
 anim.post(Message("Door open!"), zone=1, priority=True)       # next, before the playlist
@@ -167,6 +167,7 @@ from ledfx import ICONS, from_art, load_parola_fonts
 anim.add_chars(ICONS)                    # {sun} {cloud} {rain} {snow} {up} {down} {left} {right} {wifi} {bell} {heart} {mqtt} °
 anim.add_char("{box}", from_art("###", "#.#", "###"))
 anim.post(Message("{sun} 21°"), zone=1)
+anim.post(Message("\\{sun}"), zone=1)    # a backslash shows the token itself
 
 anim.set_char_spacing(1, 2)              # blank columns between characters
 anim.set_scroll_spacing(1, 8)            # long texts (overflow="scroll") follow each other 8 columns apart

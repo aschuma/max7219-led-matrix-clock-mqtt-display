@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import logging
 import random
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Callable, Dict, Optional, Protocol, Set, Tuple
 
 from ..timing import BASE_DELAY
@@ -42,6 +42,9 @@ class EffectInfo:
     uses_contrast:  changes the brightness (only on a zone covering the
                     whole display; elsewhere it dithers)
     in_random:      may be picked by "random"
+    speed:          speed factor of this effect everywhere (2.0 = twice
+                    as fast), on top of the zone's speed; see
+                    set_effect_speed
     """
     name: str
     enter: Effect
@@ -49,6 +52,7 @@ class EffectInfo:
     category: str
     uses_contrast: bool = False
     in_random: bool = True
+    speed: float = 1.0
 
     @property
     def description(self) -> str:
@@ -146,6 +150,15 @@ def effect_info(name: str) -> EffectInfo:
     return EFFECT_INFO[resolve_effect(name)]
 
 
+def set_effect_speed(name: str, speed: float) -> None:
+    """Make effect `name` faster (> 1) or slower (< 1) wherever it runs,
+    e.g. set_effect_speed("slice", 2.0)."""
+    if speed <= 0:
+        raise ValueError("speed must be greater than 0")
+    info = effect_info(name)
+    EFFECT_INFO[info.name] = replace(info, speed=speed)
+
+
 def get_effect(name: str, exiting: Optional[bool] = None) -> Effect:
     """The effect for `name` (old names allowed); "random" picks one at
     random. exiting=True/False: the exit or the entry implementation;
@@ -167,8 +180,10 @@ def run_effect(d: Player, name: str, old: Img, new: Img,
                delay: float = BASE_DELAY,
                exiting: Optional[bool] = None) -> None:
     """Play effect `name` on `d` and return when it is done.
-    "random" picks one at random; see get_effect for `exiting`."""
-    d.play(get_effect(name, exiting)(d, old, new, delay))
+    "random" picks one at random; see get_effect for `exiting`. The
+    effect's speed (set_effect_speed) scales `delay`."""
+    info = effect_info(name)
+    d.play(get_effect(info.name, exiting)(d, old, new, delay / info.speed))
 
 
 BlockingEffect = Callable[..., None]
@@ -217,6 +232,7 @@ __all__ = [
     "scroll_down_right", "scan_horiz", "scan_horizx", "scan_vert",
     "scan_vertx", "grow_up", "grow_down", "slice_", "sprite",
     "EFFECT_INFO", "EffectInfo", "effect_info", "two_way",
+    "set_effect_speed",
     # old names
     "push_left", "push_right", "push_up", "push_down",
 ]

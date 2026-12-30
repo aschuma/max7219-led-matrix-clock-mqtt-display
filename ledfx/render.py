@@ -8,6 +8,10 @@ Custom characters (Parola's addChar) work with every font: the text is
 split into runs of normal text and custom glyphs. A custom character can be
 a single character ("°") or a token ("{sun}"); the longest match wins.
 
+A backslash before a custom key shows the key itself ("\\{sun}" -> "{sun}");
+a backslash before anything else is an ordinary character. PHANTOM before
+a character draws it dark but keeps its width (for a blinking colon).
+
 Character spacing (Parola's setCharSpacing) is the number of blank columns
 after each character. The luma bitmap fonts are proportional: empty columns
 of each glyph are trimmed, a space is 3 columns plus the spacing. Parola
@@ -40,6 +44,20 @@ def check_align(align: str) -> str:
     if align not in ALIGNMENTS:
         raise ValueError(f"align must be one of {ALIGNMENTS}, not {align!r}")
     return align
+
+
+# Run kinds of TextRenderer._split
+TEXT, CUSTOM, HIDDEN = "text", "custom", "hidden"
+
+# Put before a character (or a custom key) to draw it dark but keep its
+# width, e.g. a blinking colon that does not move the digits:
+# "12" + PHANTOM + ":34". See hidden().
+PHANTOM = "\ue0ff"
+
+
+def hidden(text: str, chars: str) -> str:
+    """`text` with each of `chars` drawn dark (keeping its width)."""
+    return "".join(PHANTOM + c if c in chars else c for c in text)
 
 
 def glyph_columns(glyph: Sequence[int]) -> List[int]:
@@ -149,25 +167,49 @@ class TextRenderer:
         return r
 
     # ------------------------------------------------- drawing ---
-    def _split(self, msg: str) -> List[Tuple[bool, str]]:
-        """Runs of (is_custom, text); a custom run is one key."""
-        runs: List[Tuple[bool, str]] = []
+    def _split(self, msg: str) -> List[Tuple[str, str]]:
+        """Runs of (kind, text): kind TEXT (plain text), CUSTOM (one custom
+        key) or HIDDEN (one character or key, drawn dark, see PHANTOM).
+        A backslash before a custom key shows the key as plain text."""
+        runs: List[Tuple[str, str]] = []
         keys = sorted(self.custom, key=len, reverse=True)
-        i = 0
         plain = ""
+
+        def key_at(i: int) -> Optional[str]:
+            return next((k for k in keys if msg.startswith(k, i)), None)
+
+        def flush() -> None:
+            nonlocal plain
+            if plain:
+                runs.append((TEXT, plain))
+                plain = ""
+
+        i = 0
         while i < len(msg):
-            key = next((k for k in keys if msg.startswith(k, i)), None)
+            ch = msg[i]
+            escaped = key_at(i + 1) if ch == "\\" else None
+            if escaped is not None:                  # "\{sun}" -> "{sun}"
+                plain += escaped
+                i += 1 + len(escaped)
+                continue
+            if ch == PHANTOM:
+                if i + 1 < len(msg):
+                    flush()
+                    key = key_at(i + 1) or msg[i + 1]
+                    runs.append((HIDDEN, key))
+                    i += 1 + len(key)
+                else:
+                    i += 1
+                continue
+            key = key_at(i)
             if key is None:
-                plain += msg[i]
+                plain += ch
                 i += 1
                 continue
-            if plain:
-                runs.append((False, plain))
-                plain = ""
-            runs.append((True, key))
+            flush()
+            runs.append((CUSTOM, key))
             i += len(key)
-        if plain:
-            runs.append((False, plain))
+        flush()
         return runs
 
     @property
@@ -221,19 +263,28 @@ class TextRenderer:
     def draw(self, msg: str, min_width: int) -> Img:
         """Draw text in the selected font onto a wide image."""
         runs = self._split(msg)
-        if any(custom for custom, _ in runs) or self.parola is not None \
-                or self.char_spacing != 1:
+        if any(kind != TEXT for kind, _ in runs) \
+                or "".join(t for _, t in runs) != msg \
+                or self.parola is not None or self.char_spacing != 1:
             return self._draw_runs(runs, min_width)
         return self._draw_plain(msg, min_width)
 
-    def _draw_runs(self, runs: List[Tuple[bool, str]],
+    def _run_columns(self, kind: str, t: str) -> List[int]:
+        if kind == HIDDEN:
+            visible = self._run_columns(
+                CUSTOM if t in self.custom else TEXT, t)
+            return [0] * len(visible)
+        if kind == CUSTOM:
+            return self.custom[t] + [0] * self.char_spacing
+        return self._text_columns(t)
+
+    def _draw_runs(self, runs: List[Tuple[str, str]],
                    min_width: int) -> Img:
         n = self.char_spacing
         if self._column_font:
             cols: List[int] = []
-            for custom, t in runs:
-                cols += (self.custom[t] + [0] * n) if custom \
-                    else self._text_columns(t)
+            for kind, t in runs:
+                cols += self._run_columns(kind, t)
             img = columns_image(cols, self.H)
             if img.width < min_width:
                 big = Image.new("1", (min_width, self.H), 0)
@@ -241,12 +292,16 @@ class TextRenderer:
                 img = big
             return img
         parts: List[Tuple[Img, int]] = []
-        for custom, t in runs:
-            if custom:
+        for kind, t in runs:
+            if kind != TEXT and t in self.custom:
                 cols = self.custom[t]
-                parts.append((columns_image(cols, self.H), len(cols) + n))
+                part = [(columns_image(cols, self.H), len(cols) + n)]
             else:
-                parts += self._pil_parts(t)
+                part = self._pil_parts(t)
+            if kind == HIDDEN:              # keep the advance, drop the ink
+                part = [(Image.new("1", img.size, 0), adv)
+                        for img, adv in part]
+            parts += part
         width = max(min_width, sum(a for _, a in parts) + 8)
         big = Image.new("1", (width, self.H), 0)
         x = 0

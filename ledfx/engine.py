@@ -56,7 +56,7 @@ from PIL import Image
 
 from luma.core.device import device as LumaDevice
 
-from .effects import get_effect, resolve_effect
+from .effects import effect_info, get_effect, resolve_effect
 from .effects.base import Img, Step, Steps
 from .effects.scroll import scroll_through
 from .fonts import ParolaFont
@@ -423,8 +423,9 @@ class Zone:
         delay = msg.delay_in if state is State.IN else msg.delay_out
         if delay is None:
             delay = msg.delay
-        effect = get_effect(effect_name, exiting=state is State.OUT)
-        self._steps = effect(self, self.image, new, delay)
+        info = effect_info(effect_name)       # "random" picks here
+        effect = get_effect(info.name, exiting=state is State.OUT)
+        self._steps = effect(self, self.image, new, delay / info.speed)
         self.state = state
 
 
