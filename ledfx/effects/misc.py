@@ -1,8 +1,5 @@
-"""Other effects: blinds, mesh, slice, dissolve, fade.
-
-Note: some names still differ from Parola (see docs/parola-port-plan.md,
-phase 7): slice_ is really Parola's MESH, mesh resembles Parola's DISSOLVE,
-dissolve is Parola's RANDOM."""
+"""Other effects: mesh, blinds, dissolve, random_dots, fade, plus two that
+have no Parola counterpart (checker, interlace)."""
 from __future__ import annotations
 
 import random
@@ -12,31 +9,13 @@ from PIL import Image, ImageChops
 
 from .base import Img, Rect, Surface, blend, mask_from
 
-
-def blinds(d: Surface, old: Img, new: Img, delay: float) -> None:
-    """Blinds: even rows first, then odd rows."""
-    order: List[int] = list(range(0, d.H, 2)) + list(range(1, d.H, 2))
-    rects: List[Rect] = []
-    for r in order:
-        rects.append((0, r, d.W, r + 1))
-        d.frame(blend(old, new, mask_from(d, rects)), delay * 4)
+# Width of Parola's blinds in pixels (BLINDS_SIZE in MD_Parola_Blinds.cpp)
+BLINDS_SIZE = 4
 
 
 def mesh(d: Surface, old: Img, new: Img, delay: float) -> None:
-    """Build up a grid in four phases."""
-    done: Set[Tuple[int, int]] = set()
-    for p in [(0, 0), (1, 1), (1, 0), (0, 1)]:
-        done.add(p)
-        m = Image.new("1", (d.W, d.H), 0)
-        for x in range(d.W):
-            for y in range(d.H):
-                if (x % 2, y % 2) in done:
-                    m.putpixel((x, y), 1)
-        d.frame(blend(old, new, m), delay * 5)
-
-
-def slice_(d: Surface, old: Img, new: Img, delay: float) -> None:
-    """Even columns slide in from the top, odd ones from the bottom."""
+    """Parola's PA_MESH: columns move in alternate directions; even columns
+    slide in from the top, odd ones from the bottom."""
     for step in range(d.H, -1, -1):
         lo, ln = d.blank(), d.blank()
         for x in range(d.W):
@@ -46,9 +25,46 @@ def slice_(d: Surface, old: Img, new: Img, delay: float) -> None:
         d.frame(ImageChops.lighter(lo, ln), delay)
 
 
-def dissolve(d: Surface, old: Img, new: Img, delay: float,
-             step: int = 6) -> None:
-    """Replace old with new pixel by pixel, in random order."""
+def _with_bars(d: Surface, img: Img, n: int) -> Img:
+    """`img` with every column x where x % BLINDS_SIZE < n fully lit."""
+    f = img.copy()
+    for x in range(d.W):
+        if x % BLINDS_SIZE < n:
+            f.paste(1, (x, 0, x + 1, d.H))
+    return f
+
+
+def blinds(d: Surface, old: Img, new: Img, delay: float) -> None:
+    """Parola's PA_BLINDS: vertical blinds, 4 columns wide, close over old
+    as lit bars, then open onto new."""
+    for n in range(1, BLINDS_SIZE + 1):           # closing over old
+        d.frame(_with_bars(d, old, n), delay * 4)
+    for n in range(BLINDS_SIZE - 1, -1, -1):      # opening onto new
+        d.frame(_with_bars(d, new, n), delay * 4)
+
+
+def _checkerboard(d: Surface, phase: int) -> Img:
+    m = Image.new("1", (d.W, d.H), 0)
+    px = m.load()
+    for x in range(d.W):
+        for y in range(d.H):
+            if (x + y) % 2 == phase:
+                px[x, y] = 1
+    return m
+
+
+def dissolve(d: Surface, old: Img, new: Img, delay: float) -> None:
+    """Parola's PA_DISSOLVE: old with a lit checkerboard, then new with the
+    opposite checkerboard, then new."""
+    d.frame(ImageChops.logical_or(old, _checkerboard(d, 0)), delay * 4)
+    d.frame(ImageChops.logical_or(new, _checkerboard(d, 1)), delay * 4)
+    d.frame(new, delay * 4)
+
+
+def random_dots(d: Surface, old: Img, new: Img, delay: float,
+                step: int = 6) -> None:
+    """Replace old with new pixel by pixel, in random order. Like Parola's
+    PA_RANDOM, except that Parola's pattern repeats every 11 columns."""
     px: List[Tuple[int, int]] = [
         (x, y) for x in range(d.W) for y in range(d.H)
     ]
@@ -61,7 +77,7 @@ def dissolve(d: Surface, old: Img, new: Img, delay: float,
 
 
 def fade(d: Surface, old: Img, new: Img, delay: float) -> None:
-    """Fade out via brightness, swap images, fade back in."""
+    """Parola's PA_FADE: fade out via brightness, swap images, fade in."""
     top = d.contrast
     for c in range(top, -1, -1):
         d.set_contrast(c)
@@ -70,3 +86,25 @@ def fade(d: Surface, old: Img, new: Img, delay: float) -> None:
     for c in range(0, top + 1):
         d.set_contrast(c)
         d.wait(delay * 2)
+
+
+def checker(d: Surface, old: Img, new: Img, delay: float) -> None:
+    """Not in Parola: build up a checkerboard grid in four phases."""
+    done: Set[Tuple[int, int]] = set()
+    for p in [(0, 0), (1, 1), (1, 0), (0, 1)]:
+        done.add(p)
+        m = Image.new("1", (d.W, d.H), 0)
+        for x in range(d.W):
+            for y in range(d.H):
+                if (x % 2, y % 2) in done:
+                    m.putpixel((x, y), 1)
+        d.frame(blend(old, new, m), delay * 5)
+
+
+def interlace(d: Surface, old: Img, new: Img, delay: float) -> None:
+    """Not in Parola: reveal even rows first, then odd rows."""
+    order: List[int] = list(range(0, d.H, 2)) + list(range(1, d.H, 2))
+    rects: List[Rect] = []
+    for r in order:
+        rects.append((0, r, d.W, r + 1))
+        d.frame(blend(old, new, mask_from(d, rects)), delay * 4)

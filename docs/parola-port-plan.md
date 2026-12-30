@@ -179,6 +179,9 @@ This gives exactly the same result as Parola's `_inverted`: light bars automatic
 
 ## Phase 7: Fix the naming mix-up
 
+> **Status: done (2026-12-30).** Effects now use Parola names where a Parola counterpart exists: `mesh`, `blinds`, `dissolve`, `random_dots`, `scroll_left/right/up/down`, `wipe_cursor`, plus `wipe_cursor_down`, `checker` and `interlace` (no Parola counterpart). `dissolve` and `blinds` are new implementations of Parola's effects. Old names `push_*`, `slice`, `scan_horiz` and `scan_vert` are aliases in `ALIASES` that log a warning once; old Python names (`slice_`, `push_left`, …) still import.
+> Deviation from the table below: `mesh`, `dissolve` and `blinds` are now Parola effects, so these three **old names changed meaning** instead of becoming aliases (an alias can't share a name with a new effect). The app itself didn't use effect names yet. `scan_vert` was treated like `scan_horiz`: the current effect is now `wipe_cursor_down`, and `scan_vert` points to it until phase 8.
+
 Effect names may already appear in MQTT messages or configs, so use an **alias table** instead of renaming outright.
 
 | Today | Actually is | New name | Then |

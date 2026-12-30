@@ -15,7 +15,7 @@ Without hardware: one pass, one GIF per effect in the folder out/
     python3 -m ledfx.demo --record out/
 Flow:
     --mode sequence  blank -> text 1 -> text 2 -> blank (default)
-    --mode single    text in and out, then Hello/World via dissolve
+    --mode single    text in and out, then Hello/World via random_dots
 """
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ from typing import Callable, List, Optional, Sequence
 from luma.core.device import device as LumaDevice
 
 from .display import Display
-from .effects import EFFECTS, run_effect
+from .effects import ALIASES, EFFECTS, run_effect
 from .fonts import BITMAP_FONTS, check_bitmap_font
 from .recording import FakeClock, RecordingDevice, save_gif
 from .sequences import display_sequence, display_text, scroll_text
@@ -49,7 +49,8 @@ def build_parser(default_speed: float, default_mode: str
     ap.add_argument("--speed", type=float, default=default_speed,
                     help="Speed: 1.0 normal, 2.0 double, 0.5 half")
     ap.add_argument("--effects", nargs="*", default=None,
-                    help="List of effects, default: all")
+                    help="List of effects, default: all. Old names "
+                         "(e.g. push_left) still work")
     ap.add_argument("--mode", choices=MODES, default=default_mode,
                     help="Demo flow (default: %(default)s)")
     ap.add_argument("--font", choices=sorted(BITMAP_FONTS), default="cp437",
@@ -118,13 +119,13 @@ def demo_effect(d: Display, args: argparse.Namespace, name: str) -> None:
 def demo_finale(d: Display, args: argparse.Namespace) -> None:
     """End of one pass."""
     if args.mode == "single":
-        # change from text A to text B via dissolve
+        # change from text A to text B via random_dots
         a, b = d.render("Hello"), d.render("World")
         run_effect(d, "wipe", d.blank(), a, args.delay)
         d.hold(1)
-        run_effect(d, "dissolve", a, b, args.delay)
+        run_effect(d, "random_dots", a, b, args.delay)
         d.hold(1)
-        run_effect(d, "dissolve", b, d.blank(), args.delay)
+        run_effect(d, "random_dots", b, d.blank(), args.delay)
     scroll_text(d, args.text or "Luma LED Matrix Effects", args.delay)
 
 
@@ -159,7 +160,8 @@ def main(argv: Optional[List[str]] = None,
         return
 
     names: List[str] = args.effects or list(EFFECTS)
-    unknown = [n for n in names if n not in EFFECTS and n != "random"]
+    unknown = [n for n in names
+               if n not in EFFECTS and n not in ALIASES and n != "random"]
     if unknown:
         print(f"Unknown effects: {' '.join(unknown)}", file=sys.stderr)
         sys.exit(2)

@@ -13,6 +13,17 @@ from luma.core.device import dummy
 
 import ledfx
 
+# Effect names in the reference data -> current names (phase 7 renames).
+# "dissolve" and "blinds" now mean Parola's effects and have no reference.
+RENAMED = {
+    "slice": "mesh", "mesh": "checker", "dissolve": "random_dots",
+    "blinds": "interlace", "scan_horiz": "wipe_cursor",
+    "scan_vert": "wipe_cursor_down", "push_left": "scroll_left",
+    "push_right": "scroll_right", "push_up": "scroll_up",
+    "push_down": "scroll_down",
+}
+NEW_WITHOUT_REFERENCE = {"dissolve", "blinds"}
+
 GOLDEN = json.load(open(os.path.join(os.path.dirname(__file__), "data",
                                      "golden_digests.json")))
 
@@ -48,7 +59,7 @@ def test_effect_matches_original(key):
     dev = Rec()
     d = ledfx.Display(dev, 16, font_name=font, sleep=no_sleep)
     random.seed(42)
-    ledfx.run_effect(d, name, d.render(a), d.render(b))
+    ledfx.run_effect(d, RENAMED.get(name, name), d.render(a), d.render(b))
     assert digest(dev.log) == GOLDEN[key]
 
 
@@ -60,5 +71,6 @@ def test_scroll_matches_original():
 
 
 def test_golden_covers_all_effects():
-    names = {k.split("|")[1] for k in GOLDEN if k != "scroll"}
-    assert names == set(ledfx.EFFECTS)
+    names = {RENAMED.get(k.split("|")[1], k.split("|")[1])
+             for k in GOLDEN if k != "scroll"}
+    assert names == set(ledfx.EFFECTS) - NEW_WITHOUT_REFERENCE
