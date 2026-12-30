@@ -137,6 +137,13 @@ anim.post(Message("12:34"), zone=0)
 anim.post(Message("21°C", effect_in="blinds", effect_out="fade"), zone=1)
 ```
 
+Text is centered by default; use `align="left"` or `"right"` per message, or `anim.set_alignment(zone, "left")`. Text wider than its zone is cut off, or scrolls through with `overflow="scroll"`:
+
+```python
+anim.post(Message("Living room 21.5°C, humidity 45%", overflow="scroll",
+                  effect_out="scroll_left"), zone=1)
+```
+
 Try it: `python -m ledfx.demo --mode zones` (or add `--record out/` for a GIF).
 
 Without hardware, write one animated GIF per effect (runs instantly, frame timings match the hardware):

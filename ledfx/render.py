@@ -1,8 +1,13 @@
-"""Text to image. Knows nothing about hardware, only width and height."""
+"""Text to image. Knows nothing about hardware, only width and height.
+
+Alignment works like Parola's PA_LEFT / PA_CENTER / PA_RIGHT. Text wider
+than the area is cut off: LEFT keeps its start, RIGHT its end, CENTER cuts
+both sides equally."""
 from __future__ import annotations
 
 import copy
-from typing import Optional
+from dataclasses import dataclass
+from typing import Optional, Tuple
 
 from PIL import Image, ImageDraw, ImageFont
 
@@ -12,6 +17,37 @@ from luma.core.legacy.font import proportional
 from .fonts import BITMAP_FONTS, load_bitmap_font, prepare_bitmap_text
 
 Img = Image.Image
+
+LEFT = "left"
+CENTER = "center"
+RIGHT = "right"
+ALIGNMENTS = (LEFT, CENTER, RIGHT)
+
+
+def check_align(align: str) -> str:
+    """Return `align` if valid, else raise ValueError."""
+    if align not in ALIGNMENTS:
+        raise ValueError(f"align must be one of {ALIGNMENTS}, not {align!r}")
+    return align
+
+
+@dataclass(frozen=True)
+class RenderedText:
+    """Text placed in an area.
+
+    image:  the area with the text, (W, H)
+    extent: first and last column (inclusive) the text occupies within the
+            area, clipped to it; None for empty text. Like Parola's
+            _limitLeft/_limitRight (getTextExtent).
+    width:  full width of the text in pixels (may exceed the area)
+    """
+    image: Img
+    extent: Optional[Tuple[int, int]]
+    width: int
+
+    @property
+    def fits(self) -> bool:
+        return self.width <= self.image.width
 
 
 class TextRenderer:
@@ -72,15 +108,26 @@ class TextRenderer:
              font=proportional(BITMAP_FONTS[self.font_name]))
         return big
 
-    def render(self, msg: str) -> Img:
-        """Render text centered into a (W, H) image."""
-        big = self.draw(msg, self.W)
-        box = big.getbbox()
+    def layout(self, msg: str, align: str = CENTER) -> RenderedText:
+        """Place text in a (W, H) image, aligned left, center or right."""
+        check_align(align)
+        txt = self.render_wide(msg)
         img = self.blank()
-        if box:
-            txt = big.crop((box[0], 0, box[2], self.H))
-            img.paste(txt, ((self.W - txt.width) // 2, 0))
-        return img
+        if txt.getbbox() is None:
+            return RenderedText(img, None, 0)
+        if align == LEFT:
+            x = 0
+        elif align == RIGHT:
+            x = self.W - txt.width
+        else:
+            x = (self.W - txt.width) // 2
+        img.paste(txt, (x, 0))
+        extent = (max(0, x), min(self.W, x + txt.width) - 1)
+        return RenderedText(img, extent, txt.width)
+
+    def render(self, msg: str, align: str = CENTER) -> Img:
+        """Render text into a (W, H) image (centered by default)."""
+        return self.layout(msg, align).image
 
     def render_wide(self, msg: str) -> Img:
         """Render text at full width (for scrolling)."""

@@ -17,7 +17,7 @@ Flow:
     --mode sequence  blank -> text 1 -> text 2 -> blank (default)
     --mode single    text in and out, then Hello/World via random_dots
     --mode zones     two zones at once: a clock on the left modules,
-                     each effect on the right 3 modules
+                     each effect on the right 3 modules, then a long text
 """
 from __future__ import annotations
 
@@ -146,6 +146,9 @@ def demo_zones(d: Display, args: argparse.Namespace,
     for name in names:
         anim.post(Message(args.text2 or "Hi!", name, name, pause=0.5,
                           delay=args.delay), zone=1)
+    # a text too long for the zone scrolls through, then leaves to the left
+    anim.post(Message("Long messages scroll", overflow="scroll", pause=0.5,
+                      effect_out="scroll_left", delay=args.delay), zone=1)
     minutes = max(2, len(names) // 2)
     for i in range(minutes):
         anim.post(Message(f"12:{34 + i:02d}", "print" if i == 0 else

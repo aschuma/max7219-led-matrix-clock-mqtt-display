@@ -15,6 +15,9 @@ How it works:
 - The display is split into zones of whole modules (8 columns each).
   Without `zones`, one zone covers the whole display. Parola-style
   `begin(n)` and `set_zone(z, start, end)` work too.
+- Text is aligned per message or per zone (left, center, right). Text
+  wider than its zone is cut off, or with overflow="scroll" scrolls in
+  from the right until its end is visible (then pause and effect_out).
 - Each zone runs one message at a time:
       IDLE -> IN -> PAUSE -> OUT -> IDLE
   IN plays `effect_in` from the zone's current image to the text, PAUSE
@@ -50,7 +53,8 @@ from luma.core.device import device as LumaDevice
 
 from .effects import get_effect, resolve_effect
 from .effects.base import Img, Step, Steps
-from .render import TextRenderer
+from .effects.scroll import scroll_through
+from .render import CENTER, RIGHT, RenderedText, TextRenderer, check_align
 from .timing import ANIMATION_SPEED, BASE_DELAY, Clock, Pacer, Sleep
 
 if TYPE_CHECKING:
@@ -59,6 +63,7 @@ if TYPE_CHECKING:
 log = logging.getLogger("ledfx")
 
 DEFAULT_MAX_QUEUE = 10
+OVERFLOWS = ("clip", "scroll")
 MODULE_WIDTH = 8   # columns per MAX7219 module
 # Zones due within this many seconds share one tick and one display update
 # (Parola counts in whole milliseconds, which has the same effect).
@@ -73,18 +78,32 @@ class Message:
     effect_out: effect from the text to blank, or None to keep the text
     pause:      seconds the text stays between the effects (not scaled)
     delay:      base delay per animation step (scaled by the zone speed)
+    align:      "left", "center" or "right"; None = the zone's alignment
+    overflow:   what to do with text wider than the zone:
+                "clip"   cut it off according to the alignment (Parola)
+                "scroll" scroll it in from the right until its end is
+                         visible, instead of effect_in; then pause and
+                         effect_out as usual
     """
     text: str
     effect_in: str = "print"
     effect_out: Optional[str] = None
     pause: float = 1.0
     delay: float = BASE_DELAY
+    align: Optional[str] = None
+    overflow: str = "clip"
 
     def validate(self) -> None:
-        """Raise KeyError for unknown effect names."""
+        """Raise KeyError for unknown effect names, ValueError for unknown
+        alignment or overflow values."""
         for name in (self.effect_in, self.effect_out):
             if name is not None and name != "random":
                 resolve_effect(name)
+        if self.align is not None:
+            check_align(self.align)
+        if self.overflow not in OVERFLOWS:
+            raise ValueError(f"overflow must be one of {OVERFLOWS}, "
+                             f"not {self.overflow!r}")
 
 
 class State(enum.Enum):
@@ -116,6 +135,8 @@ class Zone:
         self.speed = speed
         self.max_queue = max_queue
         self.drop_duplicates = drop_duplicates
+        self.align = CENTER
+        self.text: Optional[RenderedText] = None   # text of the message
         self.image: Img = self.blank()
         self.state = State.IDLE
         self.message: Optional[Message] = None
@@ -183,6 +204,7 @@ class Zone:
         if self.message is not None:
             self.queue.appendleft(self.message)
         self.message = None
+        self.text = None
         self._steps = None
         self.state = State.IDLE
         self._pacer.reset()
@@ -221,9 +243,7 @@ class Zone:
                 if not self.queue:
                     self._pacer.reset()
                     return None
-                self.message = self.queue.popleft()
-                self._start(State.IN, self.message.effect_in,
-                            self.renderer.render(self.message.text))
+                self._start_message(self.queue.popleft())
                 continue
 
             if self.state in (State.IN, State.OUT):
@@ -238,6 +258,7 @@ class Zone:
                         return None
                     self.state = State.IDLE       # OUT finished
                     self.message = None
+                    self.text = None
                     continue
                 if step.image is not None:
                     self.image = step.image
@@ -251,6 +272,21 @@ class Zone:
             else:
                 self.state = State.IDLE
                 self.message = None
+
+    def _start_message(self, msg: Message) -> None:
+        self.message = msg
+        align = msg.align or self.align
+        if msg.overflow == "scroll":
+            text = self.renderer.layout(msg.text, RIGHT)
+            if not text.fits:
+                self.text = text
+                self.state = State.IN
+                self._steps = scroll_through(
+                    self, self.image, self.renderer.render_wide(msg.text),
+                    msg.delay)
+                return
+        self.text = self.renderer.layout(msg.text, align)
+        self._start(State.IN, msg.effect_in, self.text.image)
 
     def _start(self, state: State, effect_name: str, new: Img) -> None:
         assert self.message is not None
@@ -369,6 +405,21 @@ class Animator:
             self.W, self.H, font_name=font_name, ttf_path=ttf_path,
             ttf_size=ttf_size, ttf_y=ttf_y, bdf_path=bdf_path))
 
+    def set_alignment(self, z: int, align: str) -> None:
+        """Parola's setTextAlignment(): default alignment of zone `z` for
+        messages without their own ("left", "center", "right")."""
+        self.zone(z).align = check_align(align)
+
+    def get_text_extent(self, z: int) -> Optional[Tuple[int, int]]:
+        """Parola's getTextExtent(): first and last display column
+        (inclusive, 0 = leftmost) of the text zone `z` is showing or
+        animating, or None if there is none."""
+        zone = self.zone(z)
+        if zone.text is None or zone.text.extent is None:
+            return None
+        a, b = zone.text.extent
+        return zone.x0 + a, zone.x0 + b
+
     def set_speed(self, z: int, speed: float) -> None:
         """Speed factor of zone `z` (1.0 normal, 2.0 twice as fast)."""
         if speed <= 0:
@@ -391,10 +442,12 @@ class Animator:
     def display_zone_text(self, z: int, text: str, effect_in: str = "print",
                           effect_out: Optional[str] = None,
                           pause: float = 1.0,
-                          delay: float = BASE_DELAY) -> None:
+                          delay: float = BASE_DELAY,
+                          align: Optional[str] = None) -> None:
         """Like Parola's displayZoneText(), but the text waits in the
         zone's queue instead of replacing the running one."""
-        self.post(Message(text, effect_in, effect_out, pause, delay), z)
+        self.post(Message(text, effect_in, effect_out, pause, delay, align),
+                  z)
 
     def _drain_inbox(self) -> None:
         while True:

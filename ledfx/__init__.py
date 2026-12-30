@@ -2,7 +2,7 @@
 
 Modules:
     fonts      built-in bitmap fonts, loading and checking BDF/PCF fonts
-    render     text to image (TextRenderer)
+    render     text to image with alignment (TextRenderer, LEFT/CENTER/RIGHT)
     display    Display: device + renderer + frame timing, blocking play()
     engine     Animator, Message: non-blocking playback with message queues
     timing     ANIMATION_SPEED, BASE_DELAY, Pacer
@@ -26,13 +26,15 @@ from .effects import (ALIASES, EFFECTS, Canvas, Effect, Img, Rect, Step,
 from .engine import Animator, Message, State, Zone
 from .fonts import (BITMAP_FONTS, check_bitmap_font, load_bitmap_font,
                     prepare_bitmap_text)
-from .render import TextRenderer
+from .render import (CENTER, LEFT, RIGHT, RenderedText, TextRenderer,
+                     check_align)
 from .sequences import (display_sequence, display_text, marquee,
                         scroll_text)
 from .timing import ANIMATION_SPEED, BASE_DELAY, Pacer
 
 __all__ = [
-    "ALIASES", "ANIMATION_SPEED", "Animator", "BASE_DELAY", "BITMAP_FONTS",
+    "ALIASES", "ANIMATION_SPEED", "Animator", "CENTER", "LEFT", "RIGHT",
+    "RenderedText", "check_align", "BASE_DELAY", "BITMAP_FONTS",
     "Canvas", "Display", "EFFECTS", "Effect", "Img", "Message", "Pacer",
     "Rect", "State", "Step", "Steps", "Surface", "TextRenderer", "Zone",
     "blend", "blocking", "get_effect", "blinds", "check_bitmap_font", "checker", "closing",

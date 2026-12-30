@@ -13,7 +13,7 @@ from PIL import Image, ImageFont
 from luma.core.device import device as LumaDevice
 
 from .effects.base import Step
-from .render import TextRenderer
+from .render import CENTER, TextRenderer
 from .timing import ANIMATION_SPEED, Clock, Pacer, Sleep
 
 Img = Image.Image
@@ -83,9 +83,9 @@ class Display:
         self._pacer.reset()
 
     # ---------------------------------------------------------- text ---
-    def render(self, msg: str) -> Img:
-        """Render text centered into a (W, H) image."""
-        return self.renderer.render(msg)
+    def render(self, msg: str, align: str = CENTER) -> Img:
+        """Render text into a (W, H) image, centered by default."""
+        return self.renderer.render(msg, align)
 
     def render_wide(self, msg: str) -> Img:
         """Render text at full width (for scrolling)."""

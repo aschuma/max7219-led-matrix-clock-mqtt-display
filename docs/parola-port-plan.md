@@ -115,6 +115,9 @@ Suggested order: **0 → 7 → 1 → 2 → 3 → 4 → 9 → 5 → 8 → 6**.
 
 ## Phase 3: Alignment and long text
 
+> **Status: done (2026-12-30).** `TextRenderer.layout(text, align)` returns `RenderedText(image, extent, width)`; `render(text, align)` and `Display.render(text, align)` take `"left"`, `"center"` (default, unchanged pixels) or `"right"`. Too-long text is cut like Parola (LEFT keeps the start, RIGHT the end, CENTER the middle). In the engine: `Message(align=…, overflow="clip"|"scroll")`, per-zone `set_alignment()`, and `get_text_extent(z)` in display columns. `overflow="scroll"` replaces `effect_in` with a scroll from the right until the text's end is visible (the last frame equals the right-aligned text), then pause and `effect_out`; short text still uses `effect_in`.
+> Effects that need text limits later (opening/closing cursor, scan, sprite) can take them from the images' bounding boxes, so the effect signature stays `(canvas, old, new, delay)`.
+
 1. Change `render(msg)` to `render(msg, align) -> RenderedText(image, limit_left, limit_right)`, with `align` being `LEFT`, `CENTER` or `RIGHT`. The text limits are Parola's `_limitLeft`/`_limitRight`, the columns the text actually occupies. Opening, closing, scanning and sprite effects use them; for example, `effectOpen` opens from the middle of the *text*, not the middle of the display.
 2. **Text wider than the zone:**
    - LEFT: show the start of the text and cut off the right side.
