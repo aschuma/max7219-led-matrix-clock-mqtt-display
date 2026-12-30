@@ -103,9 +103,37 @@ Submit MQTT events using `display/` as the base path. The payload should be form
 | `unit` | Unit of the displayed value |
 | `timestamp` | ISO timestamp (for debugging purposes) |
 
+## ✨ Text Effects (`ledfx`)
+
+The `ledfx` package ports text effects from the Arduino library [MD_Parola](https://github.com/MajicDesigns/MD_Parola) to luma (wipe, scroll, opening/closing, blinds, dissolve, fade, …). `led_effects.py` and `led_effects2.py` are thin wrappers around it that keep the old API and demos. The roadmap is in [docs/parola-port-plan.md](docs/parola-port-plan.md).
+
+Run the demo on the display:
+
+```bash
+python -m ledfx.demo --effects wipe dissolve slice
+```
+
+Without hardware, write one animated GIF per effect (runs instantly, frame timings match the hardware):
+
+```bash
+python -m ledfx.demo --record out/
+```
+
+### Tests
+
+The tests run without hardware, also on a Mac. `spidev` cannot be built there, so install only what the tests need:
+
+```bash
+pip install luma.core==2.6.0 pillow==13.0.0 pytest
+pytest
+```
+
+On the Raspberry Pi, `pip install -r requirements-dev.txt` works too.
+
 ## 🙏 Credits
 
 - [Richard Hull](https://github.com/rm-hull) for the excellent [luma.led_matrix](https://github.com/rm-hull/luma.led_matrix) driver
+- [Marco Colli](https://github.com/MajicDesigns) for [MD_Parola](https://github.com/MajicDesigns/MD_Parola), the model for the text effects
 - All contributors to this project
 
 ## 📄 License

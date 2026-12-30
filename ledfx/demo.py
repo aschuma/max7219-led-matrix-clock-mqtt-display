@@ -1,0 +1,196 @@
+"""Demo of all effects, on hardware or as GIFs without hardware.
+
+Start:
+    python3 -m ledfx.demo                    (default: 8 modules, 64x8 px)
+    python3 -m ledfx.demo --cascaded 4 --orientation -90
+Only some effects:
+    python3 -m ledfx.demo --effects wipe dissolve slice
+Other font (built in: cp437, lcd, sinclair, speccy, tiny):
+    python3 -m ledfx.demo --font lcd
+Your own TTF font (e.g. a pixel font, 8 px high):
+    python3 -m ledfx.demo --ttf /path/to/font.ttf --ttf-size 8
+BDF or PCF font (also .gz, e.g. from the xfonts-base package):
+    python3 -m ledfx.demo --bdf /usr/share/fonts/X11/misc/5x8.pcf.gz
+Without hardware: one pass, one GIF per effect in the folder out/
+    python3 -m ledfx.demo --record out/
+Flow:
+    --mode sequence  blank -> text 1 -> text 2 -> blank (default)
+    --mode single    text in and out, then Hello/World via dissolve
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+from typing import Callable, List, Optional, Sequence
+
+from luma.core.device import device as LumaDevice
+
+from .display import Display
+from .effects import EFFECTS, run_effect
+from .fonts import BITMAP_FONTS, check_bitmap_font
+from .recording import FakeClock, RecordingDevice, save_gif
+from .sequences import display_sequence, display_text, scroll_text
+from .timing import ANIMATION_SPEED, BASE_DELAY
+
+MODES = ("sequence", "single")
+
+
+def build_parser(default_speed: float, default_mode: str
+                 ) -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(
+        description="Parola-style effects for MAX7219 with luma")
+    ap.add_argument("--cascaded", type=int, default=8)
+    ap.add_argument("--orientation", type=int, default=-90)
+    ap.add_argument("--rotate", type=int, default=0)
+    ap.add_argument("--contrast", type=int, default=16)
+    ap.add_argument("--delay", type=float, default=BASE_DELAY,
+                    help="Base delay per animation step (seconds)")
+    ap.add_argument("--speed", type=float, default=default_speed,
+                    help="Speed: 1.0 normal, 2.0 double, 0.5 half")
+    ap.add_argument("--effects", nargs="*", default=None,
+                    help="List of effects, default: all")
+    ap.add_argument("--mode", choices=MODES, default=default_mode,
+                    help="Demo flow (default: %(default)s)")
+    ap.add_argument("--font", choices=sorted(BITMAP_FONTS), default="cp437",
+                    help="Built-in bitmap font (default: cp437)")
+    ap.add_argument("--ttf", default=None,
+                    help="Path to a TTF file (replaces --font)")
+    ap.add_argument("--ttf-size", type=int, default=8)
+    ap.add_argument("--ttf-y", "--font-y", dest="ttf_y", type=int, default=0,
+                    help="Vertical offset of the TTF/BDF font in pixels")
+    ap.add_argument("--bdf", default=None,
+                    help="Path to a BDF or PCF font, also .gz "
+                         "(replaces --font)")
+    ap.add_argument("--text", default=None,
+                    help="(First) demo text instead of the effect names")
+    ap.add_argument("--text2", default=None,
+                    help="Second demo text in sequence mode "
+                         "(default: 'Abc 0123')")
+    ap.add_argument("--record", metavar="DIR", default=None,
+                    help="Without hardware: write one pass as GIFs "
+                         "(one GIF per effect) to DIR")
+    ap.add_argument("--skip-tall", action="store_true",
+                    help="Exit with code 3 if the BDF font is taller "
+                         "than the display")
+    ap.add_argument("--check-fonts", nargs="+", metavar="FILE",
+                    help="Check font files and exit (no hardware needed). "
+                         "Output: STATUS<TAB>HEIGHT<TAB>PATH")
+    ap.add_argument("--max-height", type=int, default=8,
+                    help="Maximum font height for --check-fonts")
+    return ap
+
+
+def open_hardware(args: argparse.Namespace) -> LumaDevice:
+    # Import here only, so --record and the tests run without spidev
+    from luma.core.interface.serial import noop, spi
+    from luma.led_matrix.device import max7219
+    serial = spi(port=0, device=0, gpio=noop())
+    return max7219(serial, cascaded=args.cascaded,
+                   block_orientation=args.orientation, rotate=args.rotate)
+
+
+def make_display(args: argparse.Namespace, device: LumaDevice,
+                 **timing: object) -> Display:
+    try:
+        return Display(device, args.contrast, font_name=args.font,
+                       ttf_path=args.ttf, ttf_size=args.ttf_size,
+                       ttf_y=args.ttf_y, bdf_path=args.bdf,
+                       speed=args.speed, **timing)  # type: ignore[arg-type]
+    except Exception as exc:  # broken or unreadable font file
+        print(f"Could not load font: "
+              f"{args.bdf or args.ttf}: {exc}", file=sys.stderr)
+        sys.exit(4)
+
+
+def demo_effect(d: Display, args: argparse.Namespace, name: str) -> None:
+    """One effect in the selected flow."""
+    if args.mode == "sequence":
+        # blank -> text 1,  text 1 -> text 2,  text 2 -> blank
+        display_sequence(d, [args.text or name, args.text2 or "Abc 0123"],
+                         enter=name, pause=1.0, delay=args.delay)
+    else:
+        # text in and out with the same effect
+        display_text(d, args.text or name, enter=name, leave=name,
+                     pause=1.0, delay=args.delay)
+
+
+def demo_finale(d: Display, args: argparse.Namespace) -> None:
+    """End of one pass."""
+    if args.mode == "single":
+        # change from text A to text B via dissolve
+        a, b = d.render("Hello"), d.render("World")
+        run_effect(d, "wipe", d.blank(), a, args.delay)
+        d.hold(1)
+        run_effect(d, "dissolve", a, b, args.delay)
+        d.hold(1)
+        run_effect(d, "dissolve", b, d.blank(), args.delay)
+    scroll_text(d, args.text or "Luma LED Matrix Effects", args.delay)
+
+
+def record(args: argparse.Namespace, names: Sequence[str]) -> None:
+    """One pass without hardware, one GIF per effect."""
+    os.makedirs(args.record, exist_ok=True)
+    width = args.cascaded * 8
+
+    def run(label: str, action: Callable[[Display], None]) -> None:
+        clock = FakeClock()
+        dev = RecordingDevice(width, 8, clock=clock)
+        d = make_display(args, dev, clock=clock, sleep=clock.sleep)
+        action(d)
+        path = os.path.join(args.record, f"{label}.gif")
+        save_gif(dev.frames, path, max_level=args.contrast)
+        print(f"{path}\t{len(dev.images)} Frames\t{clock.now:.2f} s")
+
+    for name in names:
+        run(name, lambda d, n=name: demo_effect(d, args, n))
+    run("finale", lambda d: demo_finale(d, args))
+
+
+def main(argv: Optional[List[str]] = None,
+         default_speed: float = ANIMATION_SPEED,
+         default_mode: str = "sequence") -> None:
+    args = build_parser(default_speed, default_mode).parse_args(argv)
+
+    if args.check_fonts:
+        for path in args.check_fonts:
+            status, height = check_bitmap_font(path, args.max_height)
+            print(f"{status}\t{height}\t{path}")
+        return
+
+    names: List[str] = args.effects or list(EFFECTS)
+    unknown = [n for n in names if n not in EFFECTS and n != "random"]
+    if unknown:
+        print(f"Unknown effects: {' '.join(unknown)}", file=sys.stderr)
+        sys.exit(2)
+
+    if args.record:
+        record(args, names)
+        return
+
+    device = open_hardware(args)
+    d = make_display(args, device)
+
+    if args.bdf:
+        print(f"Font: {args.bdf} ({d.bdf_height} px high, "
+              f"display: {d.H} px)", file=sys.stderr)
+        if d.bdf_height > d.H:
+            print("  Warning: the font is taller than the display.",
+                  file=sys.stderr)
+            if args.skip_tall:
+                sys.exit(3)
+
+    try:
+        while True:
+            for name in names:
+                demo_effect(d, args, name)
+            demo_finale(d, args)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        device.contrast(args.contrast)
+        device.clear()
+
+
+if __name__ == "__main__":
+    main()

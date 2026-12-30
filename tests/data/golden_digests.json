@@ -1,0 +1,462 @@
+{
+ "cp437|blinds|Abc 0123|": {
+  "digest": "ad9080d464dda80e75bae9ff9bd337da19428fe8",
+  "steps": 9
+ },
+ "cp437|blinds|Hallo|Welt \u00e4\u00f6\u00fc": {
+  "digest": "37254f268100a67c4ed31a23a1424d2cc5150b0a",
+  "steps": 9
+ },
+ "cp437|blinds||Abc 0123": {
+  "digest": "dd47d10cb085362299dd356bfc032f6cd6cdda46",
+  "steps": 9
+ },
+ "cp437|closing|Abc 0123|": {
+  "digest": "daef4e31faa18e19768c901cc14a2f0dc4d57fb2",
+  "steps": 35
+ },
+ "cp437|closing|Hallo|Welt \u00e4\u00f6\u00fc": {
+  "digest": "f76fdb63f14ae78efa1ad6caa69eae253d75cad7",
+  "steps": 35
+ },
+ "cp437|closing||Abc 0123": {
+  "digest": "58537278bc92d637595b0ba10231ff43f15c1c4d",
+  "steps": 35
+ },
+ "cp437|dissolve|Abc 0123|": {
+  "digest": "ba8d60ca96e5fa42734212c146f02e3bb4acabc0",
+  "steps": 87
+ },
+ "cp437|dissolve|Hallo|Welt \u00e4\u00f6\u00fc": {
+  "digest": "21eeb612230497c79cf28255f5f249a3f7122afa",
+  "steps": 87
+ },
+ "cp437|dissolve||Abc 0123": {
+  "digest": "6cbc744b82d4a77ff7e197189d0b9501f38503c4",
+  "steps": 87
+ },
+ "cp437|fade|Abc 0123|": {
+  "digest": "1ba03dda06d509bdc123879508f0b19cd8450919",
+  "steps": 36
+ },
+ "cp437|fade|Hallo|Welt \u00e4\u00f6\u00fc": {
+  "digest": "c75b00481c306b0f59e18f1dab20da1e988b465b",
+  "steps": 36
+ },
+ "cp437|fade||Abc 0123": {
+  "digest": "49f4a781ed6e00753dac814bc60e9fa6ad7c1ba1",
+  "steps": 36
+ },
+ "cp437|mesh|Abc 0123|": {
+  "digest": "a4e321d8862cec2d430cf4877f6ee47b024e8dd9",
+  "steps": 5
+ },
+ "cp437|mesh|Hallo|Welt \u00e4\u00f6\u00fc": {
+  "digest": "fbde094659dcfce24edfef346e859e6188cf6b8d",
+  "steps": 5
+ },
+ "cp437|mesh||Abc 0123": {
+  "digest": "50ce2a13c0d11fdcb09c4093c45c55d9e47d167e",
+  "steps": 5
+ },
+ "cp437|opening|Abc 0123|": {
+  "digest": "36084b04ca9d31dbc06d5bfe05d571bf695b6182",
+  "steps": 35
+ },
+ "cp437|opening|Hallo|Welt \u00e4\u00f6\u00fc": {
+  "digest": "134408ea567742395408b70753049a41716adbf9",
+  "steps": 35
+ },
+ "cp437|opening||Abc 0123": {
+  "digest": "2471d5800b43cb63a283a574be54d6ad7c970919",
+  "steps": 35
+ },
+ "cp437|print|Abc 0123|": {
+  "digest": "61db18c7b20eef4ccd0c49be59a09c7f7c6604ca",
+  "steps": 2
+ },
+ "cp437|print|Hallo|Welt \u00e4\u00f6\u00fc": {
+  "digest": "de819de3c246d6e95257137436b49fd83d0a5ba6",
+  "steps": 2
+ },
+ "cp437|print||Abc 0123": {
+  "digest": "aaf2c26f950e1bd40b4c2ad593eb88bc22d84106",
+  "steps": 2
+ },
+ "cp437|push_down|Abc 0123|": {
+  "digest": "9c43e3943bc4e4e860bd7f5f49ec32fef26cc89d",
+  "steps": 10
+ },
+ "cp437|push_down|Hallo|Welt \u00e4\u00f6\u00fc": {
+  "digest": "7e914d39f5855a812515563ee847c49404757a43",
+  "steps": 10
+ },
+ "cp437|push_down||Abc 0123": {
+  "digest": "858f9328ebbfa4c779de917c2b2a4d3b258a7375",
+  "steps": 10
+ },
+ "cp437|push_left|Abc 0123|": {
+  "digest": "e583f346966bafc98f350322e55c0cfc3847b459",
+  "steps": 66
+ },
+ "cp437|push_left|Hallo|Welt \u00e4\u00f6\u00fc": {
+  "digest": "dfe9a94d2ab060cf21350d52ce443c3f7a497f49",
+  "steps": 66
+ },
+ "cp437|push_left||Abc 0123": {
+  "digest": "45158d85dc6f93e4e4e74346953a858690e1716b",
+  "steps": 66
+ },
+ "cp437|push_right|Abc 0123|": {
+  "digest": "a8274e483220cbd740c37ae00f9d80e7b4ff7dd4",
+  "steps": 66
+ },
+ "cp437|push_right|Hallo|Welt \u00e4\u00f6\u00fc": {
+  "digest": "10382b01a9e395fea24d80cb659978d3b6acbaac",
+  "steps": 66
+ },
+ "cp437|push_right||Abc 0123": {
+  "digest": "692abd8cef4b7d4910c8d73726fc472f39d1f1b1",
+  "steps": 66
+ },
+ "cp437|push_up|Abc 0123|": {
+  "digest": "349bd546deb831cc231f1ded5cdcc16cfbf5bf7b",
+  "steps": 10
+ },
+ "cp437|push_up|Hallo|Welt \u00e4\u00f6\u00fc": {
+  "digest": "2a73a9adfa15b11f76cfc18046b3da91217e2fcb",
+  "steps": 10
+ },
+ "cp437|push_up||Abc 0123": {
+  "digest": "0df9f151686d55a2cc0fda6c5d30381065de1561",
+  "steps": 10
+ },
+ "cp437|scan_horiz|Abc 0123|": {
+  "digest": "8c8b6bbf645b11faaf36aa4a0685e82b02bce10c",
+  "steps": 66
+ },
+ "cp437|scan_horiz|Hallo|Welt \u00e4\u00f6\u00fc": {
+  "digest": "b045ae2470def77ca05597f215b677b6f506b898",
+  "steps": 66
+ },
+ "cp437|scan_horiz||Abc 0123": {
+  "digest": "92a6930cb904d9c8cd1ca5dbf8c9e350c22925d4",
+  "steps": 66
+ },
+ "cp437|scan_vert|Abc 0123|": {
+  "digest": "3ef3a648221fc58474d77d1fd0811ca0d451a2b5",
+  "steps": 10
+ },
+ "cp437|scan_vert|Hallo|Welt \u00e4\u00f6\u00fc": {
+  "digest": "30d4b1b436a49da1f5f14a3c41cd9b6d5fd66b9c",
+  "steps": 10
+ },
+ "cp437|scan_vert||Abc 0123": {
+  "digest": "9031cefd7721bb3a38e9b39b7bbd49c03132d800",
+  "steps": 10
+ },
+ "cp437|slice|Abc 0123|": {
+  "digest": "5a2b5db3169622c3d7c55c4edcb108eabd50a246",
+  "steps": 10
+ },
+ "cp437|slice|Hallo|Welt \u00e4\u00f6\u00fc": {
+  "digest": "ab25de73ddd3873498e5371727107783a1a872aa",
+  "steps": 10
+ },
+ "cp437|slice||Abc 0123": {
+  "digest": "258ad2372ec6fafd9378c298478cfaee87fd27bd",
+  "steps": 10
+ },
+ "cp437|wipe_cursor|Abc 0123|": {
+  "digest": "8c8b6bbf645b11faaf36aa4a0685e82b02bce10c",
+  "steps": 66
+ },
+ "cp437|wipe_cursor|Hallo|Welt \u00e4\u00f6\u00fc": {
+  "digest": "b045ae2470def77ca05597f215b677b6f506b898",
+  "steps": 66
+ },
+ "cp437|wipe_cursor||Abc 0123": {
+  "digest": "92a6930cb904d9c8cd1ca5dbf8c9e350c22925d4",
+  "steps": 66
+ },
+ "cp437|wipe_down|Abc 0123|": {
+  "digest": "6f4fff4f463d15e13f0b69113ca9ec3d9098ed5b",
+  "steps": 10
+ },
+ "cp437|wipe_down|Hallo|Welt \u00e4\u00f6\u00fc": {
+  "digest": "6fc47bc267dc198e8ce78e2ce578e154485f69ed",
+  "steps": 10
+ },
+ "cp437|wipe_down||Abc 0123": {
+  "digest": "b1d987eb8a0c32964de5e15c17dc5c0a483fdb71",
+  "steps": 10
+ },
+ "cp437|wipe_rl|Abc 0123|": {
+  "digest": "e193d8d0ff75bc46eb241e29f9f4846e89eb0528",
+  "steps": 66
+ },
+ "cp437|wipe_rl|Hallo|Welt \u00e4\u00f6\u00fc": {
+  "digest": "86d6d8599d1f5d988b81155f77c3df426d3e2595",
+  "steps": 66
+ },
+ "cp437|wipe_rl||Abc 0123": {
+  "digest": "9374bf30766c06f1e4c05b1eb18c035a3ce04017",
+  "steps": 66
+ },
+ "cp437|wipe_up|Abc 0123|": {
+  "digest": "d48dc8a12e2bc0d1eaa3629a1ed552fe3a953190",
+  "steps": 10
+ },
+ "cp437|wipe_up|Hallo|Welt \u00e4\u00f6\u00fc": {
+  "digest": "d39975b9b46de2f78adaef3cfecebff42ddf4bfa",
+  "steps": 10
+ },
+ "cp437|wipe_up||Abc 0123": {
+  "digest": "aae6c2c8b29629a03286c8ead39b0c0ff9464dea",
+  "steps": 10
+ },
+ "cp437|wipe|Abc 0123|": {
+  "digest": "6f23a569e634cb64ec4b0efa3339da5f82db5af2",
+  "steps": 66
+ },
+ "cp437|wipe|Hallo|Welt \u00e4\u00f6\u00fc": {
+  "digest": "e81e0c6cc9802819c8374dcdfec3bbf79dcf64f5",
+  "steps": 66
+ },
+ "cp437|wipe||Abc 0123": {
+  "digest": "23e748d84e5421bae6488a092b2dac771c3f8410",
+  "steps": 66
+ },
+ "scroll": {
+  "digest": "914e697be1512608595ee7273d9c5510d78105c5",
+  "steps": 225
+ },
+ "tiny|blinds|Abc 0123|": {
+  "digest": "67d5c19e2278d8c7030cc527d575f5125ec8e82b",
+  "steps": 9
+ },
+ "tiny|blinds|Hallo|Welt \u00e4\u00f6\u00fc": {
+  "digest": "9e58976872dd3e1ca53d6a7a28c12fdf004f95f1",
+  "steps": 9
+ },
+ "tiny|blinds||Abc 0123": {
+  "digest": "affb1228612340e425d744ee3f10052440a5628e",
+  "steps": 9
+ },
+ "tiny|closing|Abc 0123|": {
+  "digest": "6a685bc2f3f1814a9501f08e500353004587dc84",
+  "steps": 35
+ },
+ "tiny|closing|Hallo|Welt \u00e4\u00f6\u00fc": {
+  "digest": "54f87c4010c1ce6c9f17910fe97fbf83cf213fef",
+  "steps": 35
+ },
+ "tiny|closing||Abc 0123": {
+  "digest": "228b9cd1062a187eb43266028dc41e94da8ed620",
+  "steps": 35
+ },
+ "tiny|dissolve|Abc 0123|": {
+  "digest": "14f7e2e4b003742189b747c35464836ac3f48826",
+  "steps": 87
+ },
+ "tiny|dissolve|Hallo|Welt \u00e4\u00f6\u00fc": {
+  "digest": "df5799832e7f06bf6661978f12f7756d123c60f3",
+  "steps": 87
+ },
+ "tiny|dissolve||Abc 0123": {
+  "digest": "f0522afbbde3823ed6b01d43d9e4022df3a50877",
+  "steps": 87
+ },
+ "tiny|fade|Abc 0123|": {
+  "digest": "1ba03dda06d509bdc123879508f0b19cd8450919",
+  "steps": 36
+ },
+ "tiny|fade|Hallo|Welt \u00e4\u00f6\u00fc": {
+  "digest": "ae6bb70f65f08b88a21e242f47fff1e2a912e6da",
+  "steps": 36
+ },
+ "tiny|fade||Abc 0123": {
+  "digest": "f638a300bede6d70c97ed0d95238702d480087e4",
+  "steps": 36
+ },
+ "tiny|mesh|Abc 0123|": {
+  "digest": "a07a409f9defb3fc34fd1a1cd5c874c46e762bf8",
+  "steps": 5
+ },
+ "tiny|mesh|Hallo|Welt \u00e4\u00f6\u00fc": {
+  "digest": "69bdabb9f3389598876350c146cbd1400c9cd69e",
+  "steps": 5
+ },
+ "tiny|mesh||Abc 0123": {
+  "digest": "0566b6665d166826b702cdc51e9216f3a99b35bd",
+  "steps": 5
+ },
+ "tiny|opening|Abc 0123|": {
+  "digest": "a0aa4e2c42b2b379c427a850ecb190bcef259833",
+  "steps": 35
+ },
+ "tiny|opening|Hallo|Welt \u00e4\u00f6\u00fc": {
+  "digest": "b400e331e17bc59723c8f5b51f0c3eca41deaedc",
+  "steps": 35
+ },
+ "tiny|opening||Abc 0123": {
+  "digest": "7724ce3d75c639f3637479638e805ea3f630757a",
+  "steps": 35
+ },
+ "tiny|print|Abc 0123|": {
+  "digest": "61db18c7b20eef4ccd0c49be59a09c7f7c6604ca",
+  "steps": 2
+ },
+ "tiny|print|Hallo|Welt \u00e4\u00f6\u00fc": {
+  "digest": "67bc8209414e63c1dedb08a4ec9a2cb6c2441252",
+  "steps": 2
+ },
+ "tiny|print||Abc 0123": {
+  "digest": "a903ea19c98417f3dd309817c964eaeb7c180c1a",
+  "steps": 2
+ },
+ "tiny|push_down|Abc 0123|": {
+  "digest": "52577024b70469e5cb331ae6f736c6e3f8059b25",
+  "steps": 10
+ },
+ "tiny|push_down|Hallo|Welt \u00e4\u00f6\u00fc": {
+  "digest": "fff0696fd384a8d510ef4e38104ce83b93dc5f99",
+  "steps": 10
+ },
+ "tiny|push_down||Abc 0123": {
+  "digest": "672c35ba7453365a23c1d14843297f6c581e27e7",
+  "steps": 10
+ },
+ "tiny|push_left|Abc 0123|": {
+  "digest": "8831adb16a5ffaef6f083413ab9944c2daf833d1",
+  "steps": 66
+ },
+ "tiny|push_left|Hallo|Welt \u00e4\u00f6\u00fc": {
+  "digest": "5e46146f486e1c403d700118ba64e2a5d5b04081",
+  "steps": 66
+ },
+ "tiny|push_left||Abc 0123": {
+  "digest": "563bfb70f498bc21f84e17e08e1160eb2ead45f8",
+  "steps": 66
+ },
+ "tiny|push_right|Abc 0123|": {
+  "digest": "41ce5494c47ef42c00673af05e1ab67bfe5e2b3c",
+  "steps": 66
+ },
+ "tiny|push_right|Hallo|Welt \u00e4\u00f6\u00fc": {
+  "digest": "2906472d44107f6df40f4de920d60c9e76f9bf96",
+  "steps": 66
+ },
+ "tiny|push_right||Abc 0123": {
+  "digest": "cff181de42dc42a5b95b4a90880b1278ecf6fa24",
+  "steps": 66
+ },
+ "tiny|push_up|Abc 0123|": {
+  "digest": "2fc35bde86d2eb1c114078d235b2e82ae0f4ecb9",
+  "steps": 10
+ },
+ "tiny|push_up|Hallo|Welt \u00e4\u00f6\u00fc": {
+  "digest": "db14f54a4351092844801bb7c0d6417190c6282e",
+  "steps": 10
+ },
+ "tiny|push_up||Abc 0123": {
+  "digest": "6539797517f32f674932ec11f86078c434c6264b",
+  "steps": 10
+ },
+ "tiny|scan_horiz|Abc 0123|": {
+  "digest": "a0426b08dd57267e4cd9236f5124d5aa78de5027",
+  "steps": 66
+ },
+ "tiny|scan_horiz|Hallo|Welt \u00e4\u00f6\u00fc": {
+  "digest": "6650d82495c9865674ee8896236c88896cc81bad",
+  "steps": 66
+ },
+ "tiny|scan_horiz||Abc 0123": {
+  "digest": "d275539665acbcf4877fd7740fe5e1c2d5d6595a",
+  "steps": 66
+ },
+ "tiny|scan_vert|Abc 0123|": {
+  "digest": "602705341ba294c4a51ed7322c20a893f14627b3",
+  "steps": 10
+ },
+ "tiny|scan_vert|Hallo|Welt \u00e4\u00f6\u00fc": {
+  "digest": "aa26656f96f9a58bd99eb34ef951da0e51815cb7",
+  "steps": 10
+ },
+ "tiny|scan_vert||Abc 0123": {
+  "digest": "748bb03e2366eaeb176849675dfd74450099a447",
+  "steps": 10
+ },
+ "tiny|slice|Abc 0123|": {
+  "digest": "9a59a95168c062e8f1ab8e24528ecfcbf8ef6bc9",
+  "steps": 10
+ },
+ "tiny|slice|Hallo|Welt \u00e4\u00f6\u00fc": {
+  "digest": "669e3f79dfb88091317455f3f443dcb25c2db923",
+  "steps": 10
+ },
+ "tiny|slice||Abc 0123": {
+  "digest": "2f0bba1bb0654f74f47fae2b77ba61d0185842ac",
+  "steps": 10
+ },
+ "tiny|wipe_cursor|Abc 0123|": {
+  "digest": "a0426b08dd57267e4cd9236f5124d5aa78de5027",
+  "steps": 66
+ },
+ "tiny|wipe_cursor|Hallo|Welt \u00e4\u00f6\u00fc": {
+  "digest": "6650d82495c9865674ee8896236c88896cc81bad",
+  "steps": 66
+ },
+ "tiny|wipe_cursor||Abc 0123": {
+  "digest": "d275539665acbcf4877fd7740fe5e1c2d5d6595a",
+  "steps": 66
+ },
+ "tiny|wipe_down|Abc 0123|": {
+  "digest": "9625d3b6ecc40fa24f096536ad4de8d50b4298f1",
+  "steps": 10
+ },
+ "tiny|wipe_down|Hallo|Welt \u00e4\u00f6\u00fc": {
+  "digest": "15c05e365203b967242666f6fbcd302f62e67ae6",
+  "steps": 10
+ },
+ "tiny|wipe_down||Abc 0123": {
+  "digest": "0bb11a58cc6e2bd652055d0d4039901b5020d1cb",
+  "steps": 10
+ },
+ "tiny|wipe_rl|Abc 0123|": {
+  "digest": "c917fb28d0ccac0fdb2ef96b4067bce880cfdc8c",
+  "steps": 66
+ },
+ "tiny|wipe_rl|Hallo|Welt \u00e4\u00f6\u00fc": {
+  "digest": "93ee694480585509293542a0a7ef4b72c959baf3",
+  "steps": 66
+ },
+ "tiny|wipe_rl||Abc 0123": {
+  "digest": "bf74dfe2b04a7ad68b5d5c76500895cc9d5bd46b",
+  "steps": 66
+ },
+ "tiny|wipe_up|Abc 0123|": {
+  "digest": "72da568d4b77ce79bc97e28e79b7013756094c49",
+  "steps": 10
+ },
+ "tiny|wipe_up|Hallo|Welt \u00e4\u00f6\u00fc": {
+  "digest": "ba115a5ade667af9a3cb54d994d82fb29850eafa",
+  "steps": 10
+ },
+ "tiny|wipe_up||Abc 0123": {
+  "digest": "6e42fb6b51338873fe7ee6af30a687914d9749e3",
+  "steps": 10
+ },
+ "tiny|wipe|Abc 0123|": {
+  "digest": "cb5eb72b61bacecee5feeef6687c79664e8ae9b7",
+  "steps": 66
+ },
+ "tiny|wipe|Hallo|Welt \u00e4\u00f6\u00fc": {
+  "digest": "66586d50cd0c251fefd5ad2e4dee1223f5e87f5b",
+  "steps": 66
+ },
+ "tiny|wipe||Abc 0123": {
+  "digest": "2a329ec5b1a7754bbc09b08b7c06f993fd8475f2",
+  "steps": 66
+ }
+}

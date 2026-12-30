@@ -4,3 +4,4 @@ __pycache__
 */__pycache__
 .idea
 *.iml
+.pytest_cache

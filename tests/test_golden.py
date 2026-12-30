@@ -1,0 +1,64 @@
+"""Every effect produces pixel-identical frames to the original
+led_effects.py (as it was before the split into ledfx).
+
+tests/data/golden_digests.json holds, per case, the number of steps and a
+SHA-1 over all frames and contrast() calls."""
+import hashlib
+import json
+import os
+import random
+
+import pytest
+from luma.core.device import dummy
+
+import ledfx
+
+GOLDEN = json.load(open(os.path.join(os.path.dirname(__file__), "data",
+                                     "golden_digests.json")))
+
+
+class Rec(dummy):
+    """Records the same way as the generator of the reference data."""
+
+    def __init__(self):
+        super().__init__(width=64, height=8, mode="1")
+        self.log = []
+
+    def display(self, img):
+        super().display(img)
+        self.log.append(("img", hashlib.sha1(self.image.tobytes()).hexdigest()))
+
+    def contrast(self, level):
+        self.log.append(("contrast", level))
+
+
+def digest(log):
+    # json.dumps as when generating: tuples become lists
+    return {"steps": len(log),
+            "digest": hashlib.sha1(json.dumps(log).encode()).hexdigest()}
+
+
+def no_sleep(_):
+    pass
+
+
+@pytest.mark.parametrize("key", sorted(k for k in GOLDEN if k != "scroll"))
+def test_effect_matches_original(key):
+    font, name, a, b = key.split("|")
+    dev = Rec()
+    d = ledfx.Display(dev, 16, font_name=font, sleep=no_sleep)
+    random.seed(42)
+    ledfx.run_effect(d, name, d.render(a), d.render(b))
+    assert digest(dev.log) == GOLDEN[key]
+
+
+def test_scroll_matches_original():
+    dev = Rec()
+    d = ledfx.Display(dev, 16, sleep=no_sleep)
+    ledfx.scroll_text(d, "Luma LED Matrix Effects")
+    assert digest(dev.log) == GOLDEN["scroll"]
+
+
+def test_golden_covers_all_effects():
+    names = {k.split("|")[1] for k in GOLDEN if k != "scroll"}
+    assert names == set(ledfx.EFFECTS)
