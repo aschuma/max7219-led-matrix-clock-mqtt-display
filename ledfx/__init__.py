@@ -6,6 +6,7 @@ Modules:
     display    Display: device + renderer + frame timing, blocking play()
     engine     Animator, Message, Playlist: non-blocking playback with zones,
                queues and playlists
+    glyphs     ICONS: starter set of custom characters (add_char)
     sources    ClockSource: text that updates itself (e.g. the time)
     timing     ANIMATION_SPEED, BASE_DELAY, Pacer
     transform  flip and invert (FLIP_UD, FLIP_LR, ZoneLook)
@@ -30,6 +31,8 @@ from .engine import Animator, Message, Playlist, Source, State, Zone
 from .fonts import (BITMAP_FONTS, check_bitmap_font, load_bitmap_font,
                     prepare_bitmap_text)
 from .sources import ClockSource
+from .fonts import ParolaFont, load_parola_fonts, parse_parola_font
+from .glyphs import ICONS, from_art
 from .render import (CENTER, LEFT, RIGHT, RenderedText, TextRenderer,
                      check_align)
 from .sequences import (display_sequence, display_text, marquee,
@@ -39,7 +42,8 @@ from .transform import FLIP_LR, FLIP_UD, ZoneLook
 
 __all__ = [
     "ALIASES", "ANIMATION_SPEED", "Animator", "CENTER", "LEFT", "RIGHT",
-    "RenderedText", "check_align", "ClockSource", "Playlist", "Source", "FLIP_LR", "FLIP_UD", "ZoneLook", "BASE_DELAY", "BITMAP_FONTS",
+    "RenderedText", "check_align", "ParolaFont", "load_parola_fonts",
+    "parse_parola_font", "ICONS", "from_art", "ClockSource", "Playlist", "Source", "FLIP_LR", "FLIP_UD", "ZoneLook", "BASE_DELAY", "BITMAP_FONTS",
     "Canvas", "Display", "EFFECTS", "Effect", "Img", "Message", "Pacer",
     "Rect", "State", "Step", "Steps", "Surface", "TextRenderer", "Zone",
     "blend", "blocking", "get_effect", "blinds", "check_bitmap_font", "checker", "closing",

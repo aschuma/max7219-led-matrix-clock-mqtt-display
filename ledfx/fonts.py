@@ -1,10 +1,13 @@
-"""Fonts: luma's built-in bitmap fonts plus BDF/PCF files."""
+"""Fonts: luma's built-in bitmap fonts, BDF/PCF files, and font tables in
+the MD_MAX72XX / MD_Parola format."""
 from __future__ import annotations
 
 import gzip
 import os
+import re
 import tempfile
-from typing import Dict, Optional, Sequence, Tuple
+from dataclasses import dataclass
+from typing import Dict, List, Optional, Sequence, Tuple
 
 from PIL import BdfFontFile, Image, ImageDraw, ImageFont, PcfFontFile
 
@@ -83,3 +86,111 @@ def check_bitmap_font(path: str, max_height: int) -> Tuple[str, int]:
         return "OK", height
     except Exception:
         return "ERROR", 0
+
+
+# ------------------------------------------------- Parola / MD_MAX72XX fonts ---
+@dataclass
+class ParolaFont:
+    """A font in the MD_MAX72XX / MD_Parola format (also what the MD_MAX72XX
+    Font Builder writes).
+
+    glyphs maps a character code to its column bytes, bit 0 = top row.
+    Text characters are looked up by `ord(char)`, or, if `encoding` is
+    set, by the byte the encoding gives (e.g. "cp437" for the MD_MAX72XX
+    system font, whose codes 128-255 follow code page 437).
+    """
+    glyphs: Dict[int, List[int]]
+    height: int = 8
+    first: int = 0
+    last: int = 255
+    encoding: Optional[str] = None
+    name: str = ""
+
+    def code(self, ch: str) -> Optional[int]:
+        if self.encoding is None:
+            return ord(ch)
+        data = ch.encode(self.encoding, "replace")
+        return data[0] if len(data) == 1 else None
+
+    def columns(self, ch: str) -> Optional[List[int]]:
+        """Column bytes for `ch`, or None if the font has no such char."""
+        code = self.code(ch)
+        return None if code is None else self.glyphs.get(code)
+
+
+def parse_parola_font(data: Sequence[int], name: str = "",
+                      encoding: Optional[str] = None) -> ParolaFont:
+    """Read a font table in the MD_MAX72XX format:
+
+        optional header  'F', version, first, last, height
+                         (version 2: first and last are 16 bit, big endian;
+                         no header: version 0, codes 0-255, height 8)
+        per character    width, then `width` column bytes
+
+    Only fonts up to 8 pixels high are supported (no double height)."""
+    data = list(data)
+    pos, first, last, height = 0, 0, 255, 8
+    if data and data[0] == ord("F"):
+        version = data[1]
+        if version == 1:
+            first, last, height = data[2], data[3], data[4]
+            pos = 5
+        elif version == 2:
+            first = (data[2] << 8) | data[3]
+            last = (data[4] << 8) | data[5]
+            height = data[6]
+            pos = 7
+        else:
+            pos = 2
+    if height > 8:
+        raise ValueError(f"font {name or ''} is {height} px high; only fonts "
+                         f"up to 8 px are supported")
+    glyphs: Dict[int, List[int]] = {}
+    for code in range(first, last + 1):
+        if pos >= len(data):
+            raise ValueError(f"font {name or ''} ends at character {code}, "
+                             f"expected up to {last}")
+        width = data[pos]
+        cols = data[pos + 1:pos + 1 + width]
+        if len(cols) != width:
+            raise ValueError(f"font {name or ''}: character {code} is cut off")
+        glyphs[code] = cols
+        pos += 1 + width
+    return ParolaFont(glyphs, height, first, last, encoding, name)
+
+
+_C_ARRAY = re.compile(
+    r"(\w+)\s*\[\s*\]\s*(?:PROGMEM\s*)?=\s*(?:PROGMEM\s*)?\{(.*?)\}\s*;",
+    re.S)
+_C_TOKEN = re.compile(r"'(\\.|[^'])'|0[xX][0-9a-fA-F]+|0[bB][01]+|\d+")
+
+
+def _c_values(body: str) -> List[int]:
+    values: List[int] = []
+    for m in _C_TOKEN.finditer(body):
+        tok = m.group(0)
+        if m.group(1) is not None:                       # 'F'
+            ch = m.group(1)
+            values.append(ord(ch[-1]) if ch.startswith("\\") else ord(ch))
+        else:
+            values.append(int(tok, 0))
+    return values
+
+
+def load_parola_fonts(path: str, encoding: Optional[str] = None
+                      ) -> Dict[str, ParolaFont]:
+    """Read every font table from a C/C++ source or header file, e.g. a
+    Font Builder output or an MD_Parola example's font data file.
+    Returns {array name: font}. Arrays that are not valid font tables
+    (or taller than 8 px) are skipped."""
+    with open(path, encoding="utf-8", errors="replace") as fp:
+        src = fp.read()
+    src = re.sub(r"/\*.*?\*/", " ", src, flags=re.S)
+    src = re.sub(r"//[^\n]*", " ", src)
+    fonts: Dict[str, ParolaFont] = {}
+    for name, body in _C_ARRAY.findall(src):
+        try:
+            fonts[name] = parse_parola_font(_c_values(body), name, encoding)
+        except (ValueError, IndexError):
+            continue
+    return fonts

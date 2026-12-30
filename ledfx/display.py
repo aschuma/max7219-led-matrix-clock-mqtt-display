@@ -6,7 +6,7 @@ For non-blocking playback see engine.Animator."""
 from __future__ import annotations
 
 import time
-from typing import Iterable, Optional
+from typing import Iterable, Optional, Sequence
 
 from PIL import Image, ImageFont
 
@@ -15,6 +15,7 @@ from luma.core.device import device as LumaDevice
 from .effects.base import Step
 from .render import CENTER, TextRenderer
 from .timing import ANIMATION_SPEED, Clock, Pacer, Sleep
+from .fonts import ParolaFont
 from .transform import ZoneLook
 
 Img = Image.Image
@@ -26,6 +27,8 @@ class Display:
                  ttf_size: int = 8, ttf_y: int = 0,
                  bdf_path: Optional[str] = None,
                  speed: float = ANIMATION_SPEED, *,
+                 parola_font: Optional[ParolaFont] = None,
+                 char_spacing: int = 1,
                  clock: Clock = time.monotonic,
                  sleep: Sleep = time.sleep) -> None:
         if speed <= 0:
@@ -41,7 +44,9 @@ class Display:
         self.look = ZoneLook()
         self.renderer = TextRenderer(self.W, self.H, font_name=font_name,
                                      ttf_path=ttf_path, ttf_size=ttf_size,
-                                     ttf_y=ttf_y, bdf_path=bdf_path)
+                                     ttf_y=ttf_y, bdf_path=bdf_path,
+                                     parola_font=parola_font,
+                                     char_spacing=char_spacing)
         self._clock: Clock = clock
         self._sleep: Sleep = sleep
         self._pacer = Pacer(clock=clock, sleep=sleep)
@@ -87,6 +92,20 @@ class Display:
         self._pacer.reset()
 
     # ---------------------------------------------------------- text ---
+    def add_char(self, char: str, glyph: Sequence[int]) -> None:
+        """Parola's addChar(), see TextRenderer.add_char."""
+        self.renderer.add_char(char, glyph)
+
+    def add_chars(self, glyphs: "dict[str, Sequence[int]]") -> None:
+        for char, glyph in glyphs.items():
+            self.renderer.add_char(char, glyph)
+
+    def del_char(self, char: str) -> bool:
+        return self.renderer.del_char(char)
+
+    def set_char_spacing(self, columns: int) -> None:
+        self.renderer.set_char_spacing(columns)
+
     def render(self, msg: str, align: str = CENTER) -> Img:
         """Render text into a (W, H) image, centered by default."""
         return self.renderer.render(msg, align)

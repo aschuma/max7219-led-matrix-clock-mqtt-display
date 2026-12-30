@@ -31,13 +31,30 @@ from luma.core.device import device as LumaDevice
 from .display import Display
 from .effects import ALIASES, EFFECTS, run_effect
 from .engine import Animator, Message
-from .fonts import BITMAP_FONTS, check_bitmap_font
+from .fonts import (BITMAP_FONTS, ParolaFont, check_bitmap_font,
+                    load_parola_fonts)
+from .glyphs import ICONS
 from .recording import FakeClock, RecordingDevice, save_gif
 from .sequences import display_sequence, display_text, scroll_text
 from .timing import ANIMATION_SPEED, BASE_DELAY
 
 MODES = ("sequence", "single", "zones")
 
+
+
+def _parola_font(spec: str) -> ParolaFont:
+    """FILE or FILE:NAME -> one font table from a C/C++ file."""
+    path, _, name = spec.partition(":")
+    if not os.path.exists(path) and ":" in spec:   # e.g. C:\ paths
+        path, name = spec, ""
+    fonts = load_parola_fonts(path)
+    if not fonts:
+        raise ValueError("no font table found")
+    if name:
+        if name not in fonts:
+            raise ValueError(f"no font {name!r}; found {sorted(fonts)}")
+        return fonts[name]
+    return next(iter(fonts.values()))
 
 def build_parser(default_speed: float, default_mode: str
                  ) -> argparse.ArgumentParser:
@@ -66,6 +83,16 @@ def build_parser(default_speed: float, default_mode: str
     ap.add_argument("--bdf", default=None,
                     help="Path to a BDF or PCF font, also .gz "
                          "(replaces --font)")
+    ap.add_argument("--parola-font", default=None, metavar="FILE[:NAME]",
+                    help="Font table from a Parola/MD_MAX72XX .h/.cpp file "
+                         "(e.g. Font Builder output); NAME picks the array "
+                         "if the file has several")
+    ap.add_argument("--char-spacing", type=int, default=1,
+                    help="Blank columns between characters (default: 1)")
+    ap.add_argument("--icons", action="store_true",
+                    help="Enable the starter icons: {sun}, {cloud}, {rain}, "
+                         "{snow}, {up}, {down}, {left}, {right}, {wifi}, "
+                         "{bell}, {heart}, {mqtt} and °")
     ap.add_argument("--text", default=None,
                     help="(First) demo text instead of the effect names")
     ap.add_argument("--text2", default=None,
@@ -103,14 +130,20 @@ def open_hardware(args: argparse.Namespace) -> LumaDevice:
 def make_display(args: argparse.Namespace, device: LumaDevice,
                  **timing: object) -> Display:
     try:
+        parola = _parola_font(args.parola_font) if args.parola_font else None
         d = Display(device, args.contrast, font_name=args.font,
                     ttf_path=args.ttf, ttf_size=args.ttf_size,
                     ttf_y=args.ttf_y, bdf_path=args.bdf,
-                    speed=args.speed, **timing)  # type: ignore[arg-type]
+                    speed=args.speed, parola_font=parola,
+                    char_spacing=args.char_spacing,
+                    **timing)  # type: ignore[arg-type]
     except Exception as exc:  # broken or unreadable font file
         print(f"Could not load font: "
-              f"{args.bdf or args.ttf}: {exc}", file=sys.stderr)
+              f"{args.bdf or args.ttf or args.parola_font}: {exc}",
+              file=sys.stderr)
         sys.exit(4)
+    if args.icons:
+        d.add_chars(ICONS)
     d.look.invert = args.invert
     d.look.flip_ud = args.flip_ud
     d.look.flip_lr = args.flip_lr

@@ -157,6 +157,24 @@ anim.post(Message("Door open!"), zone=1, priority=True)       # next, before the
 
 Separate speeds for entry and exit: `anim.set_speed_in_out(zone, 1.0, 2.0)` or `Message(..., delay_in=0.02, delay_out=0.05)`. Also: `on_done` callbacks on messages and playlists, `shutdown(True/False)`, `set_intensity(level)`, `is_animation_advanced()`.
 
+Custom characters and icons work with every font. A key is a single character or a token, and glyphs use Parola's format (width, then one byte per column, bit 0 = top row). A starter set of icons is included:
+
+```python
+from ledfx import ICONS, from_art, load_parola_fonts
+
+anim.add_chars(ICONS)                    # {sun} {cloud} {rain} {snow} {up} {down} {left} {right} {wifi} {bell} {heart} {mqtt} °
+anim.add_char("{box}", from_art("###", "#.#", "###"))
+anim.post(Message("{sun} 21°"), zone=1)
+
+anim.set_char_spacing(1, 2)              # blank columns between characters
+anim.set_scroll_spacing(1, 8)            # long texts (overflow="scroll") follow each other 8 columns apart
+
+fonts = load_parola_fonts("Font_Data.h") # Parola / MD_MAX72XX font tables (e.g. Font Builder output), 8 px high
+anim.set_font(1, parola_font=fonts["numeric7Seg"])
+```
+
+Demo: `python -m ledfx.demo --icons --text "{sun} 21°" --parola-font FILE[:NAME] --char-spacing 2`
+
 Per zone, the frame can be inverted, turned upside down or mirrored; this works with every effect:
 
 ```python

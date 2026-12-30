@@ -59,6 +59,7 @@ from luma.core.device import device as LumaDevice
 from .effects import get_effect, resolve_effect
 from .effects.base import Img, Step, Steps
 from .effects.scroll import scroll_through
+from .fonts import ParolaFont
 from .render import CENTER, RIGHT, RenderedText, TextRenderer, check_align
 from .timing import ANIMATION_SPEED, BASE_DELAY, Clock, Pacer, Sleep
 from .transform import ZoneLook
@@ -183,6 +184,7 @@ class Zone:
         self.max_queue = max_queue
         self.drop_duplicates = drop_duplicates
         self.align = CENTER
+        self.scroll_spacing: Optional[int] = None   # see scroll_through
         self.look = ZoneLook()       # invert / flip, applied in frame()
         self.text: Optional[RenderedText] = None   # text of the message
         self.image: Img = self.blank()
@@ -389,7 +391,8 @@ class Zone:
                 self.state = State.IN
                 self._steps = scroll_through(
                     self, self.image, self.renderer.render_wide(msg.text),
-                    msg.delay if msg.delay_in is None else msg.delay_in)
+                    msg.delay if msg.delay_in is None else msg.delay_in,
+                    self.scroll_spacing)
                 return
         self.text = self.renderer.layout(msg.text, align)
         self._start(State.IN, msg.effect_in, self.text.image)
@@ -511,11 +514,48 @@ class Animator:
 
     def set_font(self, z: int, font_name: str = "cp437",
                  ttf_path: Optional[str] = None, ttf_size: int = 8,
-                 ttf_y: int = 0, bdf_path: Optional[str] = None) -> None:
-        """Use another font in zone `z` (from the next message on)."""
+                 ttf_y: int = 0, bdf_path: Optional[str] = None,
+                 parola_font: Optional[ParolaFont] = None) -> None:
+        """Use another font in zone `z` (from the next message on). Custom
+        characters and character spacing are kept."""
+        old = self.zone(z).renderer
         self.zone(z).set_renderer(TextRenderer(
             self.W, self.H, font_name=font_name, ttf_path=ttf_path,
-            ttf_size=ttf_size, ttf_y=ttf_y, bdf_path=bdf_path))
+            ttf_size=ttf_size, ttf_y=ttf_y, bdf_path=bdf_path,
+            parola_font=parola_font, char_spacing=old.char_spacing,
+            custom_chars={k: [len(v)] + v for k, v in old.custom.items()}))
+
+    def set_char_spacing(self, z: int, columns: int) -> None:
+        """Parola's setCharSpacing(): blank columns between the characters
+        of zone `z` (default 1; from the next message on)."""
+        self.zone(z).renderer.set_char_spacing(columns)
+
+    def set_scroll_spacing(self, z: int, columns: Optional[int]) -> None:
+        """Parola's setScrollSpacing(): for messages with overflow="scroll",
+        the text starts this many blank columns after the end of the text
+        before it (None: a whole zone width behind it, the default)."""
+        if columns is not None and columns < 0:
+            raise ValueError("scroll spacing must be 0 or more")
+        self.zone(z).scroll_spacing = columns
+
+    def add_char(self, char: str, glyph: Sequence[int],
+                 z: Optional[int] = None) -> None:
+        """Parola's addChar(): draw `char` (a character or a token such as
+        "{sun}") with `glyph` (width, then column bytes, bit 0 = top row),
+        in zone `z` or in all zones."""
+        for zone in self._selected(z):
+            zone.renderer.add_char(char, glyph)
+
+    def add_chars(self, glyphs: "dict[str, Sequence[int]]",
+                  z: Optional[int] = None) -> None:
+        """add_char() for each entry, e.g. glyphs.ICONS."""
+        for char, glyph in glyphs.items():
+            self.add_char(char, glyph, z)
+
+    def del_char(self, char: str, z: Optional[int] = None) -> None:
+        """Parola's delChar(): back to the font's own glyph."""
+        for zone in self._selected(z):
+            zone.renderer.del_char(char)
 
     def set_alignment(self, z: int, align: str) -> None:
         """Parola's setTextAlignment(): default alignment of zone `z` for

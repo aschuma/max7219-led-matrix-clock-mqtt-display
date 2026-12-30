@@ -2,19 +2,30 @@
 
 Alignment works like Parola's PA_LEFT / PA_CENTER / PA_RIGHT. Text wider
 than the area is cut off: LEFT keeps its start, RIGHT its end, CENTER cuts
-both sides equally."""
+both sides equally.
+
+Custom characters (Parola's addChar) work with every font: the text is
+split into runs of normal text and custom glyphs. A custom character can be
+a single character ("°") or a token ("{sun}"); the longest match wins.
+
+Character spacing (Parola's setCharSpacing) is the number of blank columns
+after each character. The luma bitmap fonts are proportional: empty columns
+of each glyph are trimmed, a space is 3 columns plus the spacing. Parola
+fonts keep their glyphs as they are. For BDF/PCF and TTF fonts, spacing - 1
+is added to each character's own advance."""
 from __future__ import annotations
 
 import copy
 from dataclasses import dataclass
-from typing import Optional, Tuple
+from typing import Dict, List, Mapping, Optional, Sequence, Tuple
 
 from PIL import Image, ImageDraw, ImageFont
 
 from luma.core.legacy import text
 from luma.core.legacy.font import proportional
 
-from .fonts import BITMAP_FONTS, load_bitmap_font, prepare_bitmap_text
+from .fonts import (BITMAP_FONTS, ParolaFont, load_bitmap_font,
+                    prepare_bitmap_text)
 
 Img = Image.Image
 
@@ -29,6 +40,31 @@ def check_align(align: str) -> str:
     if align not in ALIGNMENTS:
         raise ValueError(f"align must be one of {ALIGNMENTS}, not {align!r}")
     return align
+
+
+def glyph_columns(glyph: Sequence[int]) -> List[int]:
+    """Check a glyph in Parola's format (width, then the column bytes,
+    bit 0 = top row) and return its columns."""
+    if not glyph:
+        raise ValueError("a glyph needs at least its width")
+    width, cols = glyph[0], list(glyph[1:])
+    if width != len(cols):
+        raise ValueError(f"glyph width {width} does not match its "
+                         f"{len(cols)} columns")
+    if any(not 0 <= c <= 255 for c in cols):
+        raise ValueError("glyph columns must be bytes (0..255)")
+    return cols
+
+
+def columns_image(cols: Sequence[int], height: int, y: int = 0) -> Img:
+    """Columns (bit 0 = top row) as a 1-bit image."""
+    img = Image.new("1", (max(1, len(cols)), height), 0)
+    px = img.load()
+    for x, byte in enumerate(cols):
+        for j in range(8):
+            if byte >> j & 1 and 0 <= y + j < height:
+                px[x, y + j] = 1
+    return img
 
 
 @dataclass(frozen=True)
@@ -52,12 +88,16 @@ class RenderedText:
 
 class TextRenderer:
     """Draws text into 1-bit images of height `height`, using a luma bitmap
-    font, a BDF/PCF font or a TTF font.
-    Precedence: BDF/PCF over TTF over the built-in bitmap font."""
+    font, a Parola font table, a BDF/PCF font or a TTF font.
+    Precedence: BDF/PCF over TTF over Parola over the luma bitmap font."""
 
     def __init__(self, width: int, height: int, font_name: str = "cp437",
                  ttf_path: Optional[str] = None, ttf_size: int = 8,
-                 ttf_y: int = 0, bdf_path: Optional[str] = None) -> None:
+                 ttf_y: int = 0, bdf_path: Optional[str] = None,
+                 parola_font: Optional[ParolaFont] = None,
+                 char_spacing: int = 1,
+                 custom_chars: Optional[Mapping[str, Sequence[int]]] = None
+                 ) -> None:
         if font_name not in BITMAP_FONTS:
             raise ValueError(f"Unknown font: {font_name}")
         self.W: int = width
@@ -71,6 +111,31 @@ class TextRenderer:
         self.bdf_height: int = (
             self.bdf.getmask("Agjp|").size[1] if self.bdf else 0)
         self.ttf_y: int = ttf_y
+        self.parola: Optional[ParolaFont] = parola_font
+        self.char_spacing: int = 1
+        self.set_char_spacing(char_spacing)
+        self.custom: Dict[str, List[int]] = {}
+        for key, glyph in (custom_chars or {}).items():
+            self.add_char(key, glyph)
+
+    # ------------------------------------------------ settings ---
+    def set_char_spacing(self, columns: int) -> None:
+        if columns < 0:
+            raise ValueError("char spacing must be 0 or more")
+        self.char_spacing = columns
+
+    def add_char(self, char: str, glyph: Sequence[int]) -> None:
+        """Parola's addChar(): draw `char` (a character or a token like
+        "{sun}") with `glyph` (Parola format: width, then the column
+        bytes, bit 0 = top row). Overrides the font's own glyph."""
+        if not char:
+            raise ValueError("char must not be empty")
+        self.custom[char] = glyph_columns(glyph)
+
+    def del_char(self, char: str) -> bool:
+        """Parola's delChar(): back to the font's glyph. False if `char`
+        had no custom glyph."""
+        return self.custom.pop(char, None) is not None
 
     def blank(self) -> Img:
         return Image.new("1", (self.W, self.H), 0)
@@ -80,10 +145,117 @@ class TextRenderer:
         shared, not loaded again)."""
         r = copy.copy(self)
         r.W = width
+        r.custom = dict(self.custom)     # custom chars are per renderer
         return r
+
+    # ------------------------------------------------- drawing ---
+    def _split(self, msg: str) -> List[Tuple[bool, str]]:
+        """Runs of (is_custom, text); a custom run is one key."""
+        runs: List[Tuple[bool, str]] = []
+        keys = sorted(self.custom, key=len, reverse=True)
+        i = 0
+        plain = ""
+        while i < len(msg):
+            key = next((k for k in keys if msg.startswith(k, i)), None)
+            if key is None:
+                plain += msg[i]
+                i += 1
+                continue
+            if plain:
+                runs.append((False, plain))
+                plain = ""
+            runs.append((True, key))
+            i += len(key)
+        if plain:
+            runs.append((False, plain))
+        return runs
+
+    @property
+    def _column_font(self) -> bool:
+        return self.bdf is None and self.ttf is None
+
+    def _text_columns(self, run: str) -> List[int]:
+        """Columns of a plain run in a column font (luma or Parola)."""
+        n = self.char_spacing
+        cols: List[int] = []
+        if self.parola is not None:
+            fallback = self.parola.columns("?") or []
+            for ch in run:
+                glyph = self.parola.columns(ch)
+                cols += (fallback if glyph is None else glyph) + [0] * n
+            return cols
+        font = proportional(BITMAP_FONTS[self.font_name])
+        for ch in prepare_bitmap_text(run, self.font_name):
+            glyph = font[ord(ch)]       # luma: trimmed + 1 blank column
+            if ord(ch) == 32:
+                cols += [0] * (3 + n)
+            else:
+                cols += glyph[:-1] + [0] * n
+        return cols
+
+    def _pil_font(self) -> ImageFont.ImageFont:
+        return self.bdf if self.bdf is not None else self.ttf  # type: ignore
+
+    def _pil_text(self, t: str) -> str:
+        # PIL bitmap fonts only know Latin-1 (umlauts ok, rest -> "?")
+        if self.bdf is not None:
+            return t.encode("latin-1", "replace").decode("latin-1")
+        return t
+
+    def _pil_parts(self, run: str) -> List[Tuple[Img, int]]:
+        """(image, advance) pieces of a plain run in a PIL font."""
+        font = self._pil_font()
+        t = self._pil_text(run)
+        extra = self.char_spacing - 1
+        pieces = [t] if extra == 0 else list(t)
+        parts = []
+        for p in pieces:
+            adv = int(round(font.getlength(p)))
+            img = Image.new("1", (adv + 8, self.H), 0)
+            draw = ImageDraw.Draw(img)
+            draw.fontmode = "1"
+            draw.text((0, self.ttf_y), p, font=font, fill="white")
+            parts.append((img, max(0, adv + extra)))
+        return parts
 
     def draw(self, msg: str, min_width: int) -> Img:
         """Draw text in the selected font onto a wide image."""
+        runs = self._split(msg)
+        if any(custom for custom, _ in runs) or self.parola is not None \
+                or self.char_spacing != 1:
+            return self._draw_runs(runs, min_width)
+        return self._draw_plain(msg, min_width)
+
+    def _draw_runs(self, runs: List[Tuple[bool, str]],
+                   min_width: int) -> Img:
+        n = self.char_spacing
+        if self._column_font:
+            cols: List[int] = []
+            for custom, t in runs:
+                cols += (self.custom[t] + [0] * n) if custom \
+                    else self._text_columns(t)
+            img = columns_image(cols, self.H)
+            if img.width < min_width:
+                big = Image.new("1", (min_width, self.H), 0)
+                big.paste(img, (0, 0))
+                img = big
+            return img
+        parts: List[Tuple[Img, int]] = []
+        for custom, t in runs:
+            if custom:
+                cols = self.custom[t]
+                parts.append((columns_image(cols, self.H), len(cols) + n))
+            else:
+                parts += self._pil_parts(t)
+        width = max(min_width, sum(a for _, a in parts) + 8)
+        big = Image.new("1", (width, self.H), 0)
+        x = 0
+        for img, adv in parts:
+            big.paste(img, (x, 0), img)       # OR, overhangs survive
+            x += adv
+        return big
+
+    def _draw_plain(self, msg: str, min_width: int) -> Img:
         if self.bdf is not None:
             # PIL bitmap fonts only know Latin-1 (umlauts ok, rest -> "?")
             t = msg.encode("latin-1", "replace").decode("latin-1")
@@ -101,10 +273,11 @@ class TextRenderer:
             draw.fontmode = "1"  # no anti-aliasing
             draw.text((0, self.ttf_y), msg, font=self.ttf, fill="white")
             return big
-        width = max(min_width, len(msg) * 8 + 8)
+        # transliteration can make the text longer (ä -> ae)
+        prepared = prepare_bitmap_text(msg, self.font_name)
+        width = max(min_width, len(prepared) * 8 + 8)
         big = Image.new("1", (width, self.H), 0)
-        text(ImageDraw.Draw(big), (0, 0),
-             prepare_bitmap_text(msg, self.font_name), fill="white",
+        text(ImageDraw.Draw(big), (0, 0), prepared, fill="white",
              font=proportional(BITMAP_FONTS[self.font_name]))
         return big
 

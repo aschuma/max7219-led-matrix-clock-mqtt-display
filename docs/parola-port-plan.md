@@ -153,6 +153,9 @@ This gives exactly the same result as Parola's `_inverted`: light bars automatic
 
 ## Phase 5: Custom characters, spacing and Parola fonts
 
+> **Status: done (2026-12-30).** `TextRenderer` splits text into runs of plain text and custom glyphs (single characters or tokens such as `{sun}`; the longest key wins), so `add_char`/`del_char` work with luma, Parola, BDF/PCF and TTF fonts. Custom characters are per zone (`Animator.add_char(char, glyph, z=None)`, `add_chars`, `del_char`; `set_font` keeps them). `glyphs.ICONS` (drawn with `from_art`) has the degree sign, arrows, weather, WiFi, MQTT, a bell and a heart. `char_spacing` (luma fonts: trimmed glyphs, which matches luma's output at spacing 1, checked against the old path; Parola fonts: glyphs as they are; PIL fonts: spacing - 1 added to each advance). `scroll_spacing` applies to `overflow="scroll"`: the text starts N columns after the end of the previous text, so a repeated long message runs like a ticker. `fonts.parse_parola_font`/`load_parola_fonts` read header versions 0/1/2 from C/C++ sources; fonts over 8 px are rejected. The MD_MAX72XX system font is **not** bundled (it is LGPL data in the untracked `_parola/`); load it from its file. Demo: `--parola-font FILE[:NAME]`, `--char-spacing`, `--icons`.
+> Also fixed: with luma fonts other than cp437, text with umlauts was cut off at the end (the image width was computed before "ä" became "ae").
+
 ### 5a. Custom characters (`addChar`/`delChar`)
 1. Add a glyph registry: `add_char(code, columns)`. `columns` uses the Parola format: width followed by the column bytes, **bit 0 = top row** (check this on the hardware).
 2. Characters are addressed by Unicode code point: real characters (`°`, `€`) or private-use code points (`\uE000`…) for icons. Optionally support tokens like `{sun}` in MQTT text.

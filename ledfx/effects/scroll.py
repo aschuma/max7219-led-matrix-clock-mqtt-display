@@ -2,6 +2,8 @@
 out of the display."""
 from __future__ import annotations
 
+from typing import Optional
+
 from .base import Canvas, Img, Step, Steps
 
 
@@ -41,12 +43,23 @@ def scroll_down(d: Canvas, old: Img, new: Img, delay: float) -> Steps:
         yield Step(f, delay * 3)
 
 
-def scroll_through(d: Canvas, old: Img, text: Img, delay: float) -> Steps:
+def scroll_through(d: Canvas, old: Img, text: Img, delay: float,
+                   spacing: Optional[int] = None) -> Steps:
     """For text wider than the canvas: the full-width `text` image scrolls
     in from the right, pushing old out, until its end reaches the right
-    edge. The last frame is the text aligned right."""
-    for o in range(1, text.width + 1):
+    edge. The last frame is the text aligned right.
+
+    spacing: None = the text starts right of the canvas, a whole canvas
+             behind old. A number = the text starts that many blank columns
+             after the last lit column of old (Parola's scroll spacing), so
+             a repeated long message runs like a ticker. If old is
+             empty, the text comes in from the right edge."""
+    start = d.W
+    box = old.getbbox()
+    if spacing is not None and box is not None:   # empty old: from the edge
+        start = box[2] + spacing
+    for o in range(1, max(1, start - (d.W - text.width)) + 1):
         f = d.blank()
         f.paste(old, (-o, 0))
-        f.paste(text, (d.W - o, 0))
+        f.paste(text, (start - o, 0))
         yield Step(f, delay)
