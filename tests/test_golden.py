@@ -28,6 +28,7 @@ NEW_WITHOUT_REFERENCE = {
     "scroll_up_right", "scroll_down_left", "scroll_down_right",
     "scan_horiz", "scan_horizx", "scan_vert", "scan_vertx", "grow_up",
     "grow_down", "slice",                          # phase 8
+    "sprite",                                      # phase 6
 }
 
 GOLDEN = json.load(open(os.path.join(os.path.dirname(__file__), "data",

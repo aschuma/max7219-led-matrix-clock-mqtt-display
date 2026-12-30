@@ -60,6 +60,7 @@ from .effects import get_effect, resolve_effect
 from .effects.base import Img, Step, Steps
 from .effects.scroll import scroll_through
 from .fonts import ParolaFont
+from .sprites import Sprite
 from .render import CENTER, RIGHT, RenderedText, TextRenderer, check_align
 from .timing import ANIMATION_SPEED, BASE_DELAY, Clock, Pacer, Sleep
 from .transform import ZoneLook
@@ -94,6 +95,9 @@ class Message:
     delay_in, delay_out:
                 base delay for the entry or exit effect only, instead of
                 `delay` (like Parola's separate in and out speeds)
+    sprite_in, sprite_out:
+                sprites for the "sprite" effect of this message, instead
+                of the zone's (Animator.set_sprite_data)
     on_done:    called with the message when it is finished (after
                 effect_out, or after the pause without one). Runs inside
                 tick(); exceptions are logged, not raised.
@@ -108,6 +112,8 @@ class Message:
     delay_in: Optional[float] = None
     delay_out: Optional[float] = None
     on_done: Optional[Callable[["Message"], None]] = None
+    sprite_in: Optional[Sprite] = None
+    sprite_out: Optional[Sprite] = None
 
     def validate(self) -> None:
         """Raise KeyError for unknown effect names, ValueError for unknown
@@ -185,6 +191,7 @@ class Zone:
         self.drop_duplicates = drop_duplicates
         self.align = CENTER
         self.scroll_spacing: Optional[int] = None   # see scroll_through
+        self.sprites: Tuple[Optional[Sprite], Optional[Sprite]] = (None, None)
         self.look = ZoneLook()       # invert / flip, applied in frame()
         self.text: Optional[RenderedText] = None   # text of the message
         self.image: Img = self.blank()
@@ -200,6 +207,19 @@ class Zone:
         self._suspended_at = 0.0
         self._steps: Optional[Steps] = None
         self._pacer = Pacer()        # used for planning only, never sleeps
+
+    @property
+    def sprite_in(self) -> Optional[Sprite]:
+        """Sprite for the "sprite" entry: the message's, else the zone's."""
+        m = self.message
+        return m.sprite_in if m is not None and m.sprite_in else \
+            self.sprites[0]
+
+    @property
+    def sprite_out(self) -> Optional[Sprite]:
+        m = self.message
+        return m.sprite_out if m is not None and m.sprite_out else \
+            self.sprites[1]
 
     @property
     def speed(self) -> float:
@@ -525,6 +545,13 @@ class Animator:
             ttf_size=ttf_size, ttf_y=ttf_y, bdf_path=bdf_path,
             parola_font=parola_font, char_spacing=old.char_spacing,
             custom_chars={k: [len(v)] + v for k, v in old.custom.items()}))
+
+    def set_sprite_data(self, z: int, sprite_in: Optional[Sprite],
+                        sprite_out: Optional[Sprite] = None) -> None:
+        """Parola's setSpriteData(): the sprites the "sprite" effect of zone
+        `z` uses for entering and leaving (sprite_out defaults to
+        sprite_in). Messages can bring their own."""
+        self.zone(z).sprites = (sprite_in, sprite_out or sprite_in)
 
     def set_char_spacing(self, z: int, columns: int) -> None:
         """Parola's setCharSpacing(): blank columns between the characters

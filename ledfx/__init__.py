@@ -30,6 +30,7 @@ from .render import (CENTER, LEFT, RIGHT, RenderedText, TextRenderer,
 from .sequences import (display_sequence, display_text, marquee,
                         scroll_text)
 from .sources import ClockSource
+from .sprites import SPRITES, Sprite, load_sprites
 from .timing import ANIMATION_SPEED, BASE_DELAY, Pacer
 from .transform import FLIP_LR, FLIP_UD, ZoneLook
 
@@ -42,4 +43,5 @@ __all__ = list(_effects.__all__) + [
     "check_align", "check_bitmap_font", "display_sequence", "display_text",
     "from_art", "load_bitmap_font", "load_parola_fonts", "marquee",
     "parse_parola_font", "prepare_bitmap_text", "scroll_text",
+    "SPRITES", "Sprite", "load_sprites",
 ]

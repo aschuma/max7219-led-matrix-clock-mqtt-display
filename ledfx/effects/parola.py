@@ -1,5 +1,5 @@
 """Parola effects with separate entry and exit (MD_Parola_Scan, _Grow,
-_Diag, _Slice, _Open/_Close with light bar, PA_NO_EFFECT).
+_Diag, _Slice, _Open/_Close with light bar, _Sprite, PA_NO_EFFECT).
 
 Like in Parola, an entry starts from a cleared zone (the old image is
 gone at once) and works within the text's limits: the first and last lit
@@ -317,3 +317,49 @@ def slice_out(d: Canvas, old: Img, new: Img, delay: float) -> Steps:
             yield Step(f, delay * SLICE_DELAY)
     yield Step(new, delay * SLICE_DELAY)
 
+
+
+# ----------------------------------------------------------------- sprite ---
+def _sprite(d: Canvas, attr: str):  # -> Optional[Sprite]
+    return getattr(d, attr, None)
+
+
+def _draw_sprite(f: Img, cols, lead: int, sign: int) -> None:
+    """Column i of the sprite at x = lead + sign * i (column 0 leads)."""
+    px = f.load()
+    for i, byte in enumerate(cols):
+        x = lead + sign * i
+        if 0 <= x < f.width:
+            for y in range(f.height):
+                px[x, y] = 1 if byte >> y & 1 else 0
+
+
+def sprite_in(d: Canvas, old: Img, new: Img, delay: float) -> Steps:
+    """Parola's PA_SPRITE: the zone's sprite (set_sprite_data) runs in from
+    the left edge to beyond the right edge, animating as it goes; the text
+    appears behind it. Without a sprite the text is printed."""
+    sp = _sprite(d, "sprite_in")
+    if sp is not None:
+        for k, lead in enumerate(range(0, d.W + sp.width + 1)):
+            f = new.copy()
+            if lead + 1 < d.W:
+                f.paste(0, (lead + 1, 0, d.W, d.H))      # ahead: cleared
+            _draw_sprite(f, sp.columns(k), lead, -1)
+            yield Step(f, delay)        # the last one equals new
+    else:
+        yield Step(new, delay)
+
+
+def sprite_out(d: Canvas, old: Img, new: Img, delay: float) -> Steps:
+    """The zone's exit sprite runs in from the right edge to beyond the
+    left edge, wiping the text out behind it. Without a sprite the text
+    is just gone."""
+    sp = _sprite(d, "sprite_out")
+    if sp is not None:
+        for k, lead in enumerate(range(d.W - 1, -sp.width - 2, -1)):
+            f = old.copy()
+            if lead + sp.width < d.W:
+                f.paste(0, (max(0, lead + sp.width), 0, d.W, d.H))  # behind
+            _draw_sprite(f, sp.columns(k), lead, 1)
+            yield Step(f, delay)
+    yield Step(new, delay)

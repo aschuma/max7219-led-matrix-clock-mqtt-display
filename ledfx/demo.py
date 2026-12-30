@@ -34,12 +34,26 @@ from .engine import Animator, Message
 from .fonts import (BITMAP_FONTS, ParolaFont, check_bitmap_font,
                     load_parola_fonts)
 from .glyphs import ICONS
+from .sprites import SPRITES, Sprite, load_sprites
 from .recording import FakeClock, RecordingDevice, save_gif
 from .sequences import display_sequence, display_text, scroll_text
 from .timing import ANIMATION_SPEED, BASE_DELAY
 
 MODES = ("sequence", "single", "zones")
 
+
+
+def _sprite(spec: str) -> Sprite:
+    """NAME (built-in) or FILE:NAME (from a Parola sketch)."""
+    if spec in SPRITES:
+        return SPRITES[spec]
+    path, _, name = spec.rpartition(":")
+    sprites = load_sprites(path or spec)
+    if not sprites:
+        raise ValueError(f"no sprite table in {path or spec}")
+    if name not in sprites:
+        raise ValueError(f"no sprite {name!r}; found {sorted(sprites)}")
+    return sprites[name]
 
 
 def _parola_font(spec: str) -> ParolaFont:
@@ -93,6 +107,10 @@ def build_parser(default_speed: float, default_mode: str
                     help="Enable the starter icons: {sun}, {cloud}, {rain}, "
                          "{snow}, {up}, {down}, {left}, {right}, {wifi}, "
                          "{bell}, {heart}, {mqtt} and °")
+    ap.add_argument("--sprite", default="arrow", metavar="NAME|FILE:NAME",
+                    help="Sprite for the 'sprite' effect: one of "
+                         "arrow, chevrons, walker, or a table from a Parola "
+                         "sketch, e.g. Parola_Sprites_Library.ino:pacman1")
     ap.add_argument("--text", default=None,
                     help="(First) demo text instead of the effect names")
     ap.add_argument("--text2", default=None,
@@ -142,6 +160,11 @@ def make_display(args: argparse.Namespace, device: LumaDevice,
               f"{args.bdf or args.ttf or args.parola_font}: {exc}",
               file=sys.stderr)
         sys.exit(4)
+    try:
+        d.set_sprite_data(_sprite(args.sprite))
+    except (OSError, ValueError) as exc:
+        print(f"Could not load sprite {args.sprite}: {exc}", file=sys.stderr)
+        sys.exit(4)
     if args.icons:
         d.add_chars(ICONS)
     d.look.invert = args.invert
@@ -188,6 +211,7 @@ def demo_zones(d: Display, args: argparse.Namespace,
                     clock=d._clock, sleep=d._sleep, set_contrast=False)
     for zone in anim.zones:
         zone.look = d.look
+        zone.sprites = (d.sprite_in, d.sprite_out)
     for name in names:
         anim.post(Message(args.text2 or "Hi!", name, name, pause=0.5,
                           delay=args.delay), zone=1)

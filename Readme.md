@@ -113,7 +113,7 @@ Run the demo on the display:
 python -m ledfx.demo --effects wipe dissolve slice
 ```
 
-Effects: `print`, `wipe`, `wipe_rl`, `wipe_up`, `wipe_down`, `wipe_cursor`, `wipe_cursor_down`, `opening`, `closing`, `opening_cursor`, `closing_cursor`, `scroll_left`, `scroll_right`, `scroll_up`, `scroll_down`, `scroll_up_left`, `scroll_up_right`, `scroll_down_left`, `scroll_down_right`, `scan_horiz`, `scan_horizx`, `scan_vert`, `scan_vertx`, `grow_up`, `grow_down`, `slice`, `mesh`, `blinds`, `dissolve`, `random_dots`, `fade`, `checker`, `interlace`, `no_effect` and `random`. Like in Parola, the scan, grow, diagonal, cursor and slice effects leave differently from how they enter (`ledfx.EFFECT_INFO` describes each effect).
+Effects: `print`, `wipe`, `wipe_rl`, `wipe_up`, `wipe_down`, `wipe_cursor`, `wipe_cursor_down`, `opening`, `closing`, `opening_cursor`, `closing_cursor`, `scroll_left`, `scroll_right`, `scroll_up`, `scroll_down`, `scroll_up_left`, `scroll_up_right`, `scroll_down_left`, `scroll_down_right`, `scan_horiz`, `scan_horizx`, `scan_vert`, `scan_vertx`, `grow_up`, `grow_down`, `slice`, `mesh`, `blinds`, `dissolve`, `random_dots`, `fade`, `checker`, `interlace`, `sprite`, `no_effect` and `random`. Like in Parola, the scan, grow, diagonal, cursor and slice effects leave differently from how they enter (`ledfx.EFFECT_INFO` describes each effect).
 
 Use it without blocking, for example next to the clock or from an MQTT callback. Messages wait in a queue and never interrupt each other:
 
@@ -176,6 +176,18 @@ anim.set_font(1, parola_font=fonts["numeric7Seg"])
 ```
 
 Demo: `python -m ledfx.demo --icons --text "{sun} 21°" --parola-font FILE[:NAME] --char-spacing 2`
+
+The `sprite` effect runs an animated sprite through the zone; on entry it reveals the text, on exit it wipes it out. Sprites are set per zone (or per message) in Parola's format, and the sprite tables from Parola's example sketches can be loaded directly:
+
+```python
+from ledfx import SPRITES, Sprite, load_sprites
+
+anim.set_sprite_data(1, SPRITES["walker"])                 # built in: arrow, chevrons, walker
+pac = load_sprites("Parola_Sprites_Library.ino")["pacman1"]
+anim.post(Message("Hi", "sprite", "sprite", sprite_in=pac), zone=1)
+```
+
+Demo: `python -m ledfx.demo --effects sprite --sprite walker` (or `--sprite FILE.ino:NAME`)
 
 Per zone, the frame can be inverted, turned upside down or mirrored; this works with every effect:
 

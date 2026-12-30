@@ -93,6 +93,7 @@ EFFECT_INFO: Dict[str, EffectInfo] = {i.name: i for i in [
     _pair("grow_up", "grow"),
     _pair("grow_down", "grow"),
     _pair("slice", "slice"),
+    _pair("sprite", "sprite", in_random=False),     # needs sprite data
     _same("mesh", mesh, "mesh"),
     _same("blinds", blinds, "blinds"),
     _same("dissolve", dissolve, "dissolve"),
@@ -197,6 +198,7 @@ scan_vertx = EFFECTS["scan_vertx"]
 grow_up = EFFECTS["grow_up"]
 grow_down = EFFECTS["grow_down"]
 slice_ = EFFECTS["slice"]
+sprite = EFFECTS["sprite"]
 
 # Old Python names, for code that imports the functions directly
 push_left, push_right = scroll_left, scroll_right
@@ -213,7 +215,7 @@ __all__ = [
     "interlace", "no_effect", "opening_cursor", "closing_cursor",
     "scroll_up_left", "scroll_up_right", "scroll_down_left",
     "scroll_down_right", "scan_horiz", "scan_horizx", "scan_vert",
-    "scan_vertx", "grow_up", "grow_down", "slice_",
+    "scan_vertx", "grow_up", "grow_down", "slice_", "sprite",
     "EFFECT_INFO", "EffectInfo", "effect_info", "two_way",
     # old names
     "push_left", "push_right", "push_up", "push_down",

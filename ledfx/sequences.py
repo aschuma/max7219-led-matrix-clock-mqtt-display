@@ -30,6 +30,7 @@ def _run(d: Display, messages: Sequence[Message],
          current: Optional[Img]) -> Img:
     anim = Animator.for_display(d, max_queue=None, image=current)
     anim.zones[0].look = d.look
+    anim.zones[0].sprites = (d.sprite_in, d.sprite_out)
     for m in messages:
         anim.post(m)
     anim.run_until_done()

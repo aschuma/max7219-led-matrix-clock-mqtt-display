@@ -178,6 +178,9 @@ This gives exactly the same result as Parola's `_inverted`: light bars automatic
 
 ## Phase 6: Sprite effect (`PA_SPRITE`)
 
+> **Status: done (2026-12-30).** `ledfx/sprites.py`: `Sprite(data, width, frames)` (Parola's format; `from_data`, `from_art`), `load_sprites(path)` reads tables declared as `name[F_X * W_X]` from the example sketches (sizes from `const`/`#define`), and `SPRITES` has three sprites of our own (arrow, chevrons, walker); Parola's tables are not bundled (LGPL, untracked `_parola/`). Effect `sprite` (`effects/parola.py`, `sprite_in`/`sprite_out`), not picked by "random". Sprites per zone (`Animator.set_sprite_data(z, in, out=None)`), per message (`Message.sprite_in/sprite_out`) and on `Display` (`set_sprite_data`, also used by `display_text`). Demo: `--sprite NAME|FILE:NAME`.
+> **Correction to the description below:** MD_MAX72XX has column 0 on the right, so on the display the sprite **enters from the left** and moves right (the text appears behind it, ahead is cleared), and **exits from the right** moving left (the text behind it is wiped). Column 0 of the data is always the leading edge, which is why one table faces forwards both ways. Without sprite data the entry prints the text and the exit blanks it (Parola ends the effect at once).
+
 **Data format:** the same as Parola, so the sprite tables from the examples (`Parola_Sprites_*`: Pac-Man, ghost, rocket, fireball, heart, …) can be copied directly. The call is `set_sprite_data(in_data, in_width, in_frames, out_data, out_width, out_frames)`, where `data` holds `frames × width` column bytes. Add a loader that reads the C array straight out of the `.ino` files.
 
 **Behaviour, from `MD_Parola_Sprite.cpp`:**
