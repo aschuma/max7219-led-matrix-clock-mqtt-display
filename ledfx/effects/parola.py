@@ -59,13 +59,27 @@ def _bar(f: Img, x: int) -> None:
         f.paste(1, (x, 0, x + 1, f.height))
 
 
-def two_way(enter: Effect, exit_: Effect) -> Effect:
-    """One function for both directions: the exit when old shows
-    something and new is blank, else the entry."""
+def exit_then_enter(enter: Effect, exit_: Effect) -> Effect:
+    """A change of text, like in Parola: the old text leaves with the
+    exit, then the new text arrives with the entry."""
     def effect(d: Canvas, old: Img, new: Img, delay: float) -> Steps:
-        if new.getbbox() is None and old.getbbox() is not None:
+        yield from exit_(d, old, d.blank(), delay)
+        yield from enter(d, d.blank(), new, delay)
+    return effect
+
+
+def two_way(enter: Effect, exit_: Effect) -> Effect:
+    """One function for every case: the entry when old is blank, the exit
+    when only new is blank, and the exit followed by the entry when both
+    show something."""
+    change = exit_then_enter(enter, exit_)
+
+    def effect(d: Canvas, old: Img, new: Img, delay: float) -> Steps:
+        if old.getbbox() is None:
+            return enter(d, old, new, delay)
+        if new.getbbox() is None:
             return exit_(d, old, new, delay)
-        return enter(d, old, new, delay)
+        return change(d, old, new, delay)
     effect.__name__ = enter.__name__.removesuffix("_in")
     effect.__doc__ = enter.__doc__
     return effect

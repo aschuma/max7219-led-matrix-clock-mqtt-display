@@ -14,11 +14,9 @@ Click on the image below to watch a demo video:
 
 ## ✨ Features
 
-- Displays current date and time
-- Visualizes MQTT events twice per minute
-- Uses vertical scrolling when MQTT event text fits on the display
-- Uses horizontal scrolling when MQTT message text is too long for the display
-- Caches event text for a dedicated amount of time
+- Keeps the clock visible alongside a separate MQTT message zone
+- Queues live MQTT readings and scrolls over-wide text through the message zone
+- Recaps the current date and cached readings twice per minute
 - Automatic event processing with standardized message structure
 
 ## 🔧 Hardware Requirements
@@ -102,6 +100,13 @@ Submit MQTT events using `display/` as the base path. The payload should be form
 | `value` | The value to display |
 | `unit` | Unit of the displayed value |
 | `timestamp` | ISO timestamp (for debugging purposes) |
+| `effect_in`, `effect_out` | Optional [effect names](#-text-effects-ledfx); defaults to `scroll_left`. Over-wide text scrolls in regardless of `effect_in`. |
+
+The service keeps the clock visible on the left five modules and queues MQTT
+readings on the right three. New readings play after the current message and
+before the next item in the periodic date and sensor recap. The recap sorts
+cached readings by `weight` and expires them after three minutes; a recap
+that is still playing is finished before the next one starts.
 
 ## ✨ Text Effects (`ledfx`)
 
@@ -113,7 +118,7 @@ Run the demo on the display:
 python -m ledfx.demo --effects wipe dissolve slice
 ```
 
-Effects: `print`, `wipe`, `wipe_rl`, `wipe_up`, `wipe_down`, `wipe_cursor`, `wipe_cursor_down`, `opening`, `closing`, `opening_cursor`, `closing_cursor`, `scroll_left`, `scroll_right`, `scroll_up`, `scroll_down`, `scroll_up_left`, `scroll_up_right`, `scroll_down_left`, `scroll_down_right`, `scan_horiz`, `scan_horizx`, `scan_vert`, `scan_vertx`, `grow_up`, `grow_down`, `slice`, `mesh`, `blinds`, `dissolve`, `random_dots`, `fade`, `checker`, `interlace`, `sprite`, `no_effect` and `random`. Like in Parola, the scan, grow, diagonal, cursor and slice effects leave differently from how they enter (`ledfx.EFFECT_INFO` describes each effect). `set_effect_speed("slice", 2.0)` makes one effect faster or slower everywhere.
+Effects: `print`, `wipe`, `wipe_rl`, `wipe_up`, `wipe_down`, `wipe_cursor`, `wipe_cursor_down`, `opening`, `closing`, `opening_cursor`, `closing_cursor`, `scroll_left`, `scroll_right`, `scroll_up`, `scroll_down`, `scroll_up_left`, `scroll_up_right`, `scroll_down_left`, `scroll_down_right`, `scan_horiz`, `scan_horizx`, `scan_vert`, `scan_vertx`, `grow_up`, `grow_down`, `slice`, `mesh`, `blinds`, `dissolve`, `random_dots`, `fade`, `checker`, `interlace`, `sprite`, `no_effect` and `random`. Like in Parola, the scan, grow, diagonal, cursor and slice effects leave differently from how they enter (`ledfx.EFFECT_INFO` describes each effect); when one text replaces another, the old text leaves first and then the new one enters. `set_effect_speed("slice", 2.0)` makes one effect faster or slower everywhere.
 
 Use it without blocking, for example next to the clock or from an MQTT callback. Messages wait in a queue and never interrupt each other:
 

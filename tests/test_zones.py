@@ -157,10 +157,19 @@ def test_per_zone_font():
 
 def test_display_zone_text_queues():
     anim, _, _ = make(zones=[(0, 3), (4, 7)])
-    anim.display_zone_text(1, "Hi", "wipe", "wipe", pause=0.5)
+    anim.display_zone_text(1, "Hi", effect_in="wipe", effect_out="wipe",
+                           pause=0.5)
     anim.display_zone_text(1, "Ho")
     assert not anim.zone_done(1)
     assert [m.text for m in anim.zones[1].queue] == ["Hi", "Ho"]
+
+
+def test_display_zone_text_accepts_parola_positional_order():
+    anim, _, _ = make()
+    anim.display_zone_text(0, "Hi", "left", 0.02, 0.5, "wipe", "scroll_up")
+    anim.tick()
+    assert anim.zones[0].message == Message("Hi", "wipe", "scroll_up",
+                                           0.5, 0.02, "left")
 
 
 # --------------------------------------------------------------- control ---

@@ -13,6 +13,10 @@ Effort: **S** = a few hours, **M** = about a day, **L** = several days.
 | Hardware | **Always 64×8 for now** (8 MAX7219 modules in one row) |
 | Fade inside a zone | **Dither only**; the real contrast fade is used only when one zone covers the whole display |
 
+The deployed service now uses modules 0–4 for the clock and modules 5–7 for
+live MQTT readings and periodic recaps. The service and the demo use the same
+non-blocking animator.
+
 ## Order and dependencies
 
 ```
@@ -57,6 +61,7 @@ Suggested order: **0 → 7 → 1 → 2 → 3 → 4 → 9 → 5 → 8 → 6**.
 ## Phase 1: Non-blocking animation engine
 
 > **Status: done (2026-12-30).** Effects are generators of `Step(image, delay, contrast)` and never draw or sleep themselves. `Display.play()` runs them blocking; `ledfx/engine.py` has `Message`, `Zone` (state machine `IDLE → IN → PAUSE → OUT`, first-in-first-out queue, max 10, drops the oldest waiting message, optional `drop_duplicates`) and `Animator` (`post()` thread-safe, `tick()` never sleeps and sends the display once per tick, `next_deadline()`, `wait_for_work()`, `run_until_done()`). `display_text`/`display_sequence` now run on the engine; frames and timing are unchanged (tested against the old implementation). Old wrappers keep blocking effect functions via `blocking()`.
+> **Changed later (review):** `next_deadline()` also counts idle text sources (a clock zone wakes the loop at the next second), so it is no longer `None` while a source is installed; `run_until_done()` ignores sources.
 > Notes: for now the Animator has exactly one zone covering the display (zones come in phase 2). `post()` validates effect names, so typos fail at once instead of in the loop. `scroll_text` stays a blocking marquee (`marquee()` steps); long text in messages is phase 3.
 
 **Goal:** Parola's `displayAnimate()` model. One loop calls `animator.tick()` as often as it can. The call returns at once and moves an animation forward only when its next frame is due. The clock keeps updating and MQTT messages can arrive while an animation runs.
@@ -92,6 +97,7 @@ Suggested order: **0 → 7 → 1 → 2 → 3 → 4 → 9 → 5 → 8 → 6**.
 ## Phase 2: Zones
 
 > **Status: done (2026-12-30).** `Animator(device, zones=[(0, 4), (5, 7)])` or Parola-style `begin(n)` + `set_zone(z, start, end)` on whole modules, with range and overlap checks (a running zone can't be moved). Each zone has its own queue, font (`set_font`), speed (`set_speed`) and timing; all zones go out in one display update per tick (zones due within 1 ms share a tick). Control: `zone_done`, `clear`, `reset`, `suspend` (suspended time doesn't count towards a pause), `synch_zone_start`, and `display_zone_text` (queues instead of replacing). `fade` changes the device brightness only in a zone that covers the whole display; otherwise it dithers (4×4 Bayer, 16 levels). Demo: `python -m ledfx.demo --mode zones`.
+> **Changed later (review):** `display_zone_text(z, text, align, delay, pause, effect_in, effect_out)` has Parola's argument order; `delay` (Parola's speed) and `pause` are seconds.
 > Not done here: per-zone invert/flip (phase 4), character spacing (phase 5), separate in/out speeds (phase 9).
 
 **Goal:** split the matrix into independent areas, as with Parola's `setZone` and `displayZoneText`. Example: modules 0–4 (40 px) show the clock, modules 5–7 (24 px) show MQTT messages.
@@ -222,6 +228,7 @@ Steps: an `ALIASES` dict in `run_effect`; log a deprecation warning once per old
 > **Status: done (2026-12-30).** `effects/parola.py` ports PA_SCAN_HORIZ(X), PA_SCAN_VERT(X), PA_GROW_UP/DOWN, the four diagonal scrolls, PA_OPENING/CLOSING_CURSOR, PA_SLICE and PA_NO_EFFECT, each with its own entry and exit (`<name>_in`/`<name>_out`), converted from Parola's right-to-left column numbering. `EFFECT_INFO` (`EffectInfo`: enter, exit, category, uses_contrast, in_random, description) is the registry; the engine runs `exit` for `effect_out`; `EFFECTS[name]` stays one function (`two_way` picks the exit when old shows something and new is blank); `get_effect(name, exiting)` and `run_effect(..., exiting=)` choose explicitly. "random" never picks `no_effect`.
 > Differences from Parola: text limits come from the lit columns of the text (bounding box) instead of `_limitLeft/_limitRight`; scans always run left to right (Parola reverses them for PA_RIGHT and its right-aligned scan exit stops after one frame); every exit ends blank (Parola's X variants leave the text standing); slice moves `SLICE_PIXELS` = 3 columns per step at 0.75× the delay (a full display needs ~1000 one-column steps in Parola), and skips empty columns without spending a step; the 8-frame vertical effects use 3× the delay, like `scroll_up`. Kept as they were: the existing scroll effects (they already leave in the direction they came from), `opening`/`closing` (full width, golden frames).
 > **Changed meaning:** the old names `slice`, `scan_horiz` and `scan_vert` (aliases since phase 7) and the Python names `slice_`, `scan_horiz`, `scan_vert` now are Parola's effects. The aliases are gone; use `mesh`, `wipe_cursor`, `wipe_cursor_down` for the old look.
+> **Changed later (review):** a change of text (old and new both show something) with a two-way effect plays the exit of the old text, then the entry of the new one (`EffectInfo.change`, also in `two_way` and so in `run_effect`). Before, the entry ran and the old text vanished on the first frame.
 > **Added later (leftovers):** `EffectInfo.speed` (default 1.0) with `set_effect_speed(name, factor)`; the engine and `run_effect` divide the delay by it, on top of the zone speed. The built-in delay factors (3× vertical, slice) stay in the effects.
 
 ### 8a. Entry and exit as separate implementations
@@ -252,6 +259,7 @@ Each effect gets a descriptor: name, category (Parola's `ENA_*` groups), whether
 ## Phase 9: Timing, playlist and display control
 
 > **Status: done (2026-12-30).** Speeds: per zone `set_speed_in_out()` (factors, `set_speed` sets both) and per message `delay_in`/`delay_out` (seconds, like the existing `delay`; not milliseconds as first planned, to keep one unit across the API). Playlists: `Playlist(messages, loop=True, on_done)` via `set_playlist(z, …)`; posted messages play before the playlist's next item; `post(..., priority=True)` goes to the front of the queue (never dropped for space, never interrupts). `Message.on_done` callbacks (exceptions are logged). Display control: `shutdown()`, `set_intensity()` (new base for fade), `is_animation_advanced()`; `suspend()` existed. Clock helper: `sources.ClockSource(fmt, effect)` via `set_source(z, …)`; a zone asks its source for text whenever it is idle; new seconds are printed, a new minute uses the effect.
+> **Changed later (review):** ordinary posts never push out priority messages (the queue limit counts ordinary messages only); `reset()` on a playlist's last item keeps the playlist's `on_done`; a source may have `next_delay()` to say when to ask it again (`ClockSource` does), other sources are asked every 50 ms.
 > Not done: `display_sequence` still uses the queue rather than a `Playlist` (same behaviour).
 > **Added later (leftovers):** `ClockSource(..., blink=":")` blinks characters (dark in the second half of every second). It uses the renderer's `PHANTOM` marker (`render.hidden(text, chars)`): the character is drawn dark but keeps its width, so the digits never move, with every font.
 

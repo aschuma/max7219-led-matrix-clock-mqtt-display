@@ -24,7 +24,7 @@ from .misc import (blinds, checker, dissolve, fade, interlace, mesh,
                    random_dots)
 from . import parola
 from .openclose import closing, opening
-from .parola import no_effect, two_way
+from .parola import exit_then_enter, no_effect, two_way
 from .scroll import scroll_down, scroll_left, scroll_right, scroll_up
 from .wipe import (print_, wipe, wipe_cursor, wipe_cursor_down, wipe_down,
                    wipe_right_to_left, wipe_up)
@@ -36,8 +36,10 @@ log = logging.getLogger("ledfx")
 class EffectInfo:
     """What an effect is and how to run it.
 
-    enter:          old image -> text (also used for a change of text)
+    enter:          blank -> text
     exit:           text -> blank
+    change:         old text -> new text: `enter` if it blends the two,
+                    else `exit` followed by `enter`
     category:       group, like Parola's ENA_* switches
     uses_contrast:  changes the brightness (only on a zone covering the
                     whole display; elsewhere it dithers)
@@ -53,6 +55,12 @@ class EffectInfo:
     uses_contrast: bool = False
     in_random: bool = True
     speed: float = 1.0
+
+    @property
+    def change(self) -> Effect:
+        if self.enter is self.exit:
+            return self.enter
+        return exit_then_enter(self.enter, self.exit)
 
     @property
     def description(self) -> str:
@@ -192,11 +200,30 @@ BlockingEffect = Callable[..., None]
 def blocking(effect: Effect) -> BlockingEffect:
     """Wrap a generator effect into a function that plays it at once, like
     the effect functions before phase 1: `blocking(wipe)(d, old, new)`."""
+    name = next((name for name, registered in EFFECTS.items()
+                 if registered is effect), None)
+
     def run(d: Player, old: Img, new: Img, delay: float = BASE_DELAY) -> None:
-        d.play(effect(d, old, new, delay))
+        speed = EFFECT_INFO[name].speed if name is not None else 1.0
+        d.play(effect(d, old, new, delay / speed))
     run.__name__ = getattr(effect, "__name__", "effect")
     run.__doc__ = effect.__doc__
     return run
+
+
+def legacy_dissolve(d: Player, old: Img, new: Img, delay: float = BASE_DELAY,
+                    step: Optional[int] = None) -> None:
+    """dissolve() of the old modules. It is Parola's dissolve now; `step`
+    belonged to the pixel dissolve, so passing it still runs that one
+    (deprecated: call random_dots)."""
+    if step is None:
+        run_effect(d, "dissolve", old, new, delay)
+    else:
+        if "dissolve(step)" not in _warned:
+            _warned.add("dissolve(step)")
+            log.warning("dissolve(step=...) is deprecated, use random_dots")
+        d.play(random_dots(d, old, new, delay / EFFECT_INFO["random_dots"].speed,
+                           step))
 
 
 # Functions for the two-way Parola effects, by name

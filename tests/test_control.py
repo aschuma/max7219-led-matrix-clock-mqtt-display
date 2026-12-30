@@ -98,6 +98,28 @@ def test_priority_goes_to_the_front():
     assert [m.text for m in anim.zones[0].queue] == ["urgent", "1", "2"]
 
 
+def test_normal_overflow_never_evicts_priority():
+    anim, _, _ = make(max_queue=1)
+    for text, priority in [("old", False), ("urgent", True), ("new", False)]:
+        anim.post(Message(text, pause=0), priority=priority)
+    anim.tick()
+    assert anim.zones[0].message.text == "urgent"
+    assert [m.text for m in anim.zones[0].queue] == ["new"]
+
+
+def test_reset_last_playlist_item_still_completes_the_pass():
+    anim, _, _ = make()
+    done = []
+    playlist = Playlist([Message("A", "wipe", pause=0)], loop=False,
+                        on_done=done.append)
+    anim.set_playlist(0, playlist)
+    anim.tick()
+    anim.reset(0)
+    anim.reset(0)
+    anim.run_until_done()
+    assert done == [playlist]
+
+
 def test_on_done_callbacks():
     anim, _, clock = make()
     done = []
@@ -201,17 +223,34 @@ def test_clock_source_seconds_print_without_effect():
     assert src().effect_in == "scroll_up"         # 12:35:00
 
 
+@pytest.mark.parametrize(("blink", "delay"), [("", 0.75), (":", 0.25)])
+def test_idle_clock_schedules_next_wall_clock_boundary(blink, delay, monkeypatch):
+    anim, _, clock = make()
+    start = datetime(2026, 12, 30, 12, 34, 59, 250_000)
+    anim.set_source(0, ClockSource(blink=blink, now=lambda: start +
+                                   timedelta(seconds=clock.now)))
+    anim.run_until_done()
+    assert anim.next_deadline() == pytest.approx(delay)
+    waits = []
+    monkeypatch.setattr(anim._wake, "wait", waits.append)
+    anim.wait_for_work(max_wait=5)
+    assert waits == [pytest.approx(delay)]
+    clock.advance(waits[0])
+    anim.tick()
+    assert anim.zones[0].message is not None
+
+
 def test_clock_zone_next_to_message_zone():
-    now = FakeNow(datetime(2026, 12, 30, 12, 34, 50))
     anim, dev, clock = make(zones=[(0, 4), (5, 7)])
-    anim.set_source(0, ClockSource("%H:%M", now=now))
+    start = datetime(2026, 12, 30, 12, 34, 59, 900_000)
+    anim.set_source(0, ClockSource("%H:%M", now=lambda: start +
+                                   timedelta(seconds=clock.now)))
     anim.post(Message("Hi", "wipe", "wipe", pause=0.5), zone=1)
     anim.tick()
     r = TextRenderer(40, 8)
     assert dev.images[-1].crop((0, 0, 40, 8)).tobytes() == \
         r.render("12:34").tobytes()
     # the minute changes while zone 1 is animating
-    now.t += timedelta(seconds=15)
     end = clock.now + 1.0
     while clock.now < end:
         anim.tick()

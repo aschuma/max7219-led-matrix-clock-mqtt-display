@@ -48,6 +48,12 @@ class ClockSource:
         self._text: Optional[str] = None
         self._minute: Optional[str] = None
 
+    def next_delay(self) -> float:
+        """Seconds until the text can change next: the next full second,
+        or half second with blinking."""
+        interval = 500_000 if self.blink else 1_000_000
+        return (interval - self.now().microsecond % interval) / 1_000_000
+
     def __call__(self) -> Optional[Message]:
         t = self.now()
         text = t.strftime(self.fmt)

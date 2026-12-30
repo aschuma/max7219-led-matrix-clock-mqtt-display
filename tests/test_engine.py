@@ -38,6 +38,22 @@ def frames_of(effect, old_text, new_text):
     return [i.tobytes() for i in dev.images]
 
 
+def test_two_way_effect_exits_old_text_then_enters_new():
+    anim, dev, _ = make_animator()
+    anim.post(Message("OLD", pause=0))
+    anim.run_until_done()
+    n = len(dev.images)
+    anim.post(Message("NEW", "scan_horiz", pause=0))
+    anim.run_until_done()
+    d, out, _ = make_display()
+    old, new = d.render("OLD"), d.render("NEW")
+    run_effect(d, "scan_horiz", old, d.blank())
+    run_effect(d, "scan_horiz", d.blank(), new)
+    expected = [i.tobytes() for i in out.images]
+    assert [i.tobytes() for i in dev.images[n:]] == expected
+    assert frames_of("scan_horiz", "OLD", "NEW") == expected
+
+
 # ---------------------------------------------------------- generators ---
 def test_effects_are_lazy_generators():
     d, dev, _ = make_display()

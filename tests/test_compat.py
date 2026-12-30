@@ -1,7 +1,10 @@
 """The old modules keep offering their previous API."""
+import pytest
+
 import led_effects
 import led_effects2
 from helpers import make_display
+from ledfx import set_effect_speed
 from ledfx.recording import FakeClock, RecordingDevice
 
 OLD_API = [
@@ -32,6 +35,29 @@ def test_led_effects2_display_default_speed():
     dev = RecordingDevice(clock=clock)
     d = led_effects2.Display(dev, clock=clock, sleep=clock.sleep)
     assert d.speed == 1.9
+
+
+@pytest.mark.parametrize("module", [led_effects, led_effects2])
+def test_legacy_dissolve_explicit_step_controls_random_dots(module):
+    d, dev, _ = make_display()
+    new = d.render("Hi")
+    module.dissolve(d, d.blank(), new, 0.03, step=64)
+    assert len(dev.images) == 8
+    assert dev.images[-1].tobytes() == new.tobytes()
+
+
+@pytest.mark.parametrize("effect", [led_effects.wipe, led_effects.EFFECTS["wipe"]])
+def test_legacy_effect_uses_configured_speed(effect):
+    d, _, clock = make_display()
+    old, new = d.blank(), d.render("Hi")
+    effect(d, old, new, 0.03)
+    normal = clock.now
+    set_effect_speed("wipe", 2)
+    try:
+        effect(d, old, new, 0.03)
+    finally:
+        set_effect_speed("wipe", 1)
+    assert clock.now - normal == pytest.approx(normal / 2)
 
 
 def test_old_display_attributes():
