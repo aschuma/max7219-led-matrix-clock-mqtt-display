@@ -14,7 +14,7 @@
     alignment     left, center, right; per message or per zone
     scrolling     long texts: clipped, or scrolled through like a ticker
     zones         two parts of the display animating independently
-    clock         a clock with blinking colon next to a message zone
+    clock         clock with blinking colon, German weekday and date
     playlist      a looping playlist, priority messages, on_done callbacks
     fonts         bundled Parola fonts with umlauts, and luma's fonts
     custom_chars  icons, your own glyphs, character spacing
