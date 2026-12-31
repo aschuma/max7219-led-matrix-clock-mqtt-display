@@ -5,3 +5,4 @@ __pycache__
 .idea
 *.iml
 .pytest_cache
+_parola

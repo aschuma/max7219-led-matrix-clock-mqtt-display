@@ -170,7 +170,24 @@ anim.set_playlist(1, Playlist([Message("Weather", "wipe", "wipe"),
 anim.post(Message("Door open!"), zone=1, priority=True)       # next, before the playlist
 ```
 
-Separate speeds for entry and exit: `anim.set_speed_in_out(zone, 1.0, 2.0)` or `Message(..., delay_in=0.02, delay_out=0.05)`. Also: `on_done` callbacks on messages and playlists, `shutdown(True/False)`, `set_intensity(level)`, `is_animation_advanced()`.
+Priority messages go before the other waiting messages, in the order they were posted, and are never dropped when the queue is full. When the zone has shown something else (a posted message, `clear()`), the clock comes back as soon as the zone is idle. A looping playlist is never done, so `tick()` keeps returning `False` and `run_until_done()` does not return; use `Playlist(..., loop=False)` for one pass.
+
+`ClockSource(blink=":")` uses `ledfx.render.hidden(text, chars)`, which you can use in your own messages too: the characters are drawn dark but keep their width, so the rest of the text does not move. Blank columns at the start and the end of a text are cut off, so leading and trailing spaces do not shift it.
+
+Separate speeds for entry and exit: `anim.set_speed_in_out(zone, 1.0, 2.0)` or `Message(..., delay_in=0.02, delay_out=0.05)`. Also: `on_done` callbacks on messages and playlists, `shutdown(True/False)`, `set_intensity(level)`, `is_animation_advanced()`. `fade` takes 16 brightness steps each way at every intensity.
+
+Control per zone (or for all zones without `z`):
+
+| Call | What it does |
+|---|---|
+| `anim.clear(z)` | Blanks the zone at the next tick |
+| `anim.reset(z)` | Restarts the current message from a blank zone |
+| `anim.suspend(True, z)` / `anim.suspend(False, z)` | Freezes the zone and continues it; frozen time does not count towards a pause |
+| `anim.synch_zone_start()` | All zones take their next step on the same tick |
+| `anim.zone_done(z)`, `anim.done` | Nothing running and nothing waiting |
+| `anim.get_text_extent(z)` | First and last display column of the zone's text, or `None` |
+| `anim.begin(n)`, `anim.set_zone(z, first, last)` | Parola-style zone setup instead of `zones=[...]`; only while the zones are done |
+| `anim.display_zone_text(z, text, align, delay, pause, effect_in, effect_out)` | Parola's argument order; queues the text like `post()` |
 
 #### Fonts
 
@@ -258,14 +275,44 @@ Without hardware, write one animated GIF per effect (runs instantly, frame timin
 python -m ledfx.demo --record out/
 ```
 
+#### Blocking playback and recording
+
+`Display` plays effects and returns when they are done. It is what `led_effects.py` offered, for scripts that have nothing else to do meanwhile:
+
+```python
+from ledfx import Display, display_sequence, display_text, run_effect, scroll_text
+
+d = Display(device, font_name="sysfont")
+display_text(d, "Hello", enter="wipe", leave="scroll_up", pause=1.0)
+display_sequence(d, ["One", "Two"], enter="opening")       # blank -> One -> Two -> blank
+run_effect(d, "mesh", d.render("Old"), d.render("New"))    # one transition between two images
+scroll_text(d, "A classic marquee, all the way through")
+```
+
+`ledfx.recording` replaces the hardware in tests and scripts. With `FakeClock` everything runs instantly, and the recorded frames keep the timing of real hardware:
+
+```python
+from ledfx import Animator, Message
+from ledfx.recording import FakeClock, RecordingDevice, save_gif
+
+clock = FakeClock()
+device = RecordingDevice(64, 8, clock=clock)
+anim = Animator(device, clock=clock, sleep=clock.sleep)
+anim.post(Message("Hello", "wipe", "wipe"))
+anim.run_until_done()
+save_gif(device.frames, "hello.gif")
+```
+
 ### Tests
 
 The tests run without hardware, also on a Mac. `spidev` cannot be built there, so install only what the tests need:
 
 ```bash
-pip install luma.core==2.6.0 pillow==13.0.0 pytest
+pip install luma.core==2.6.0 pillow==13.0.0 paho-mqtt==2.2.0 pytest
 pytest
 ```
+
+The same runs on GitHub for every push (`.github/workflows/tests.yml`).
 
 On the Raspberry Pi, `pip install -r requirements-dev.txt` works too.
 
