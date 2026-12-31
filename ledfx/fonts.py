@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 aschuma
+# Portions inspired by and ported from MD_Parola / MD_MAX72XX,
+# Copyright (C) 2012-2023 Marco Colli (LGPL-2.1-or-later).
+# Ported to Python and modified in 2026; see licenses/parola-notice.txt.
 """Fonts: luma's built-in bitmap fonts, BDF/PCF files, and font tables in
 the MD_MAX72XX / MD_Parola format."""
 from __future__ import annotations

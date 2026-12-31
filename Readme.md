@@ -1,6 +1,7 @@
 # MAX7219 LED Matrix MQTT Display
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![ledfx: LGPL v2.1+](https://img.shields.io/badge/ledfx-LGPL%20v2.1%2B-blue.svg)](licenses/lgpl-2.1.txt)
 [![Python 3.13](https://img.shields.io/badge/python-3.13-blue.svg)](https://www.python.org/downloads/)
 [![MQTT](https://img.shields.io/badge/MQTT-enabled-brightgreen.svg)](https://mqtt.org/)
 
@@ -229,7 +230,11 @@ On the Raspberry Pi, `pip install -r requirements-dev.txt` works too.
 
 ## 📄 License
 
-This project is licensed under the MIT License - see the LICENSE file for details.
+This project is licensed under the MIT License - see the LICENSE file for details, with one exception:
+
+**Parola notice:** portions of the code in the `ledfx/` package are inspired by, and partly ported from, the Arduino libraries [MD_Parola](https://github.com/MajicDesigns/MD_Parola) and [MD_MAX72XX](https://github.com/MajicDesigns/MD_MAX72XX), Copyright (C) 2012-2023 Marco Colli, which are licensed under the [GNU Lesser General Public License v2.1](licenses/lgpl-2.1.txt). The `ledfx/` package is therefore licensed under the **GNU Lesser General Public License, version 2.1 or later** (`LGPL-2.1-or-later`), as stated in the header of each of its files. What was ported and what was changed is listed in [licenses/parola-notice.txt](licenses/parola-notice.txt).
+
+Third-party license texts are in the [licenses](licenses) folder.
 
 ## 🤝 Contributing
 

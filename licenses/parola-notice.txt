@@ -1,0 +1,67 @@
+Third-party notice: MD_Parola and MD_MAX72XX
+============================================
+
+Portions of the code in the `ledfx/` package are inspired by, and partly
+ported from, the Arduino libraries MD_Parola and MD_MAX72XX by Marco Colli:
+
+  MD_Parola   https://github.com/MajicDesigns/MD_Parola
+              Copyright (C) 2013-2021 Marco Colli. All rights reserved.
+
+  MD_MAX72XX  https://github.com/MajicDesigns/MD_MAX72XX
+              Copyright (C) 2012-23 Marco Colli. All rights reserved.
+
+Both libraries are free software; you can redistribute them and/or modify
+them under the terms of the GNU Lesser General Public License as published
+by the Free Software Foundation; either version 2.1 of the License, or (at
+your option) any later version.
+
+They are distributed in the hope that they will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public License for more
+details. The full license text is in `licenses/lgpl-2.1.txt`.
+
+
+What was used
+-------------
+
+No C/C++ source file of these libraries is included in this repository. The
+`ledfx/` package is a Python reimplementation for luma.led_matrix that
+follows MD_Parola's design and behaviour:
+
+- the text effects (print, wipe, scroll, scan, grow, diagonal scroll,
+  opening/closing with cursor, slice, mesh, blinds, dissolve, fade, sprite,
+  no effect), their entry/exit pairs and their timing, translated from
+  MD_Parola_*.cpp (columns renumbered from Parola's right-to-left order);
+- the non-blocking animation engine with zones, modelled on
+  displayAnimate() and the MD_PZone class;
+- the zone transforms flip and invert (PA_FLIP_UD, PA_FLIP_LR, setInvert);
+- custom characters (addChar/delChar), character spacing and scroll spacing;
+- the font table format of MD_MAX72XX / MD_Parola (read by
+  ledfx/fonts.py) and the sprite table format of Parola's examples (read by
+  ledfx/sprites.py). Neither fonts nor sprites of these libraries are
+  bundled; they can be loaded at runtime from the user's own copy.
+
+
+Changes (notice under LGPL-2.1, section 2a)
+-------------------------------------------
+
+2026-12, aschuma: ported the parts listed above from C++ (Arduino) to Python
+and adapted them to luma.led_matrix and PIL images, a fixed 64x8 display of
+8 cascaded MAX7219 modules, zones of whole modules, a message queue instead
+of interrupting animations, dithered fades inside zones, and additional
+effects of our own (checker, interlace).
+
+
+License of the ported code
+--------------------------
+
+Because the `ledfx/` package is derived from LGPL-licensed code, the files in
+`ledfx/` are licensed under the GNU Lesser General Public License, version
+2.1 or (at your option) any later version (SPDX: LGPL-2.1-or-later). Each of
+these files carries a header saying so.
+
+The rest of this project (the clock, the MQTT service, `led_effects.py`,
+`led_effects2.py`, the tests and everything else outside `ledfx/`) remains
+under the MIT License in `LICENSE`. That code only uses `ledfx` as a library
+through its public interface, and `ledfx` is shipped as Python source, so
+anyone can modify or replace it, as the LGPL requires.
