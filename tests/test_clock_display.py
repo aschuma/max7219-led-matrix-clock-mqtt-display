@@ -8,7 +8,7 @@ import clock_display
 from clock_display import CLOCK, INFO, ClockDisplay, clock_text, digit_cells
 from ledfx.effects import EFFECT_INFO, EFFECTS
 from ledfx.recording import FakeClock, RecordingDevice
-from ledfx.render import LEFT
+from ledfx.render import LEFT, TextRenderer
 
 THURSDAY = datetime(2026, 12, 31, 12, 0, 0)
 SATURDAY = datetime(2027, 1, 2, 12, 0, 0)
@@ -94,24 +94,36 @@ def test_short_readings_play_in_the_right_zone_at_second_10():
 
     def watch():
         assert display._takeover is None
-        message = display.animator.zone(INFO).message
-        if message is not None:
-            played.add((message.text, message.effect_in, message.effect_out))
+        zone = display.animator.zone(INFO)
+        assert zone.image.getbbox() is not None      # never blank between
+        if zone.message is not None:
+            played.add((zone.message.text, zone.message.effect_in))
 
     run(display, clock, 4, watch)
-    assert (SHORT, "wipe_cursor_down", "wipe_cursor_down") in played
-    assert LONG not in {text for text, _, _ in played}
-    # afterwards the date instead of the weekday
+    # one sweep each: weekday -> reading -> date (instead of the weekday)
+    assert played == {("DO", "print"), (SHORT, "wipe_cursor_down"),
+                      ("31 DEZ", "wipe_cursor_down")}
     assert display.animator.zone(INFO).image.tobytes() == \
-        info_text(display, "31.12").tobytes()
+        info_text(display, "31 DEZ").tobytes()
 
 
 def test_long_readings_scroll_over_the_whole_display_at_second_40():
     display, device, clock = make(
         THURSDAY.replace(second=39, microsecond=500_000), [SHORT, LONG])
-    run(display, clock, lambda: display._takeover is not None)
-    assert display._takeover.zone(0).message.text == LONG
+    display.tick()
     before = device.images[-1]
+    run(display, clock, lambda: display._takeover is not None)
+    # a cursor wipes clock and weekday away, top row first
+    scroll = display._takeover.zone(0)
+    assert (scroll.message.text, scroll.message.effect_in) == (
+        "", "wipe_cursor_down")
+    assert lit(device.images[-1].crop((0, 0, 64, 1))) == 64
+    assert device.images[-1].crop((0, 1, 64, 8)).tobytes() == \
+        before.crop((0, 1, 64, 8)).tobytes()
+    # the reading scrolls through the empty display
+    run(display, clock, lambda: scroll.message.text == LONG)
+    assert device.images[-2].getbbox() is None
+    assert scroll.message.overflow == "scroll"
 
     run(display, clock, lambda: display._takeover is None)
     assert device.images[-2].getbbox() is None       # the text has left
@@ -125,7 +137,7 @@ def test_long_readings_scroll_over_the_whole_display_at_second_40():
     run(display, clock, clock.now + 0.45)
     shown = device.images[-1]
     assert shown.crop((40, 0, 64, 8)).tobytes() == \
-        info_text(display, "31.12").tobytes()
+        info_text(display, "31 DEZ").tobytes()
     for cell in cells_of(display):
         assert shown.crop(cell).tobytes() == before.crop(cell).tobytes()
 
@@ -138,6 +150,29 @@ def test_second_40_plays_short_readings_when_no_long_one_is_cached():
     assert display.animator.zone(INFO).message.text == SHORT
 
 
+def test_weekday_and_date_use_the_tiny_font():
+    display, _, _ = make(THURSDAY.replace(second=20))
+    display.tick()
+    tiny = TextRenderer(24, 8, font_name="tiny").render("DO", LEFT)
+    assert display.animator.zone(INFO).image.tobytes() == tiny.tobytes()
+
+
+def test_short_reading_replaces_the_inverted_weekday_without_a_jump():
+    display, device, clock = make(
+        SATURDAY.replace(second=9, microsecond=500_000), [SHORT])
+    display.tick()
+    weekday = device.images[-1].crop((40, 0, 64, 8))
+    zone = display.animator.zone(INFO)
+    run(display, clock, lambda: getattr(zone.message, "text", "") == SHORT)
+    first = device.images[-1].crop((40, 0, 64, 8))    # cursor on the top row
+    assert first.crop((0, 1, 24, 8)).tobytes() == \
+        weekday.crop((0, 1, 24, 8)).tobytes()
+    run(display, clock, 2)
+    reading = display._reading_font.render(SHORT, LEFT)
+    assert device.images[-1].crop((40, 0, 64, 8)).tobytes() == \
+        reading.tobytes()
+
+
 def test_weekday_is_inverted_on_weekends_but_the_date_is_not():
     display, device, clock = make(SATURDAY.replace(second=20))
     display.tick()
@@ -147,4 +182,4 @@ def test_weekday_is_inverted_on_weekends_but_the_date_is_not():
 
     run(display, clock, 21)          # the empty replay at :40 toggles
     assert device.images[-1].crop((40, 0, 64, 8)).tobytes() == \
-        info_text(display, "02.01").tobytes()
+        info_text(display, "2 JAN").tobytes()

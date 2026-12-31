@@ -6,16 +6,17 @@ Layout: two zones.
   leading zero is dark but keeps its place, and on a new minute only the
   digits that changed are redrawn, with blinds.
 - Modules 5-7: the weekday (MO ... SO, inverted on Saturday and Sunday) or
-  the date (31.12), taking turns after every replay.
+  the date (31 DEZ) in the tiny font, taking turns after every replay.
 
 Replays: twice a minute the cached MQTT readings are shown, sorted by
 weight. A reading is short if it fits the right zone, otherwise long.
-- At second 10 the short readings: each one wipes into the right zone
-  behind a cursor, stays and wipes out again. The clock keeps running.
-- At second 40 the long readings: they scroll across the whole display
-  and push the clock out; afterwards the clock and the weekday or date
-  come back behind a cursor. Without long readings the short ones are
-  shown instead.
+- At second 10 the short readings: a cursor wipes from the weekday or
+  date to the first reading, from each reading to the next and from the
+  last one back. The clock keeps running.
+- At second 40 the long readings: a cursor wipes the whole display
+  empty from top to bottom, each reading scrolls through from right to
+  left, and a cursor brings the clock and the weekday or date back from
+  bottom to top. Without long readings the short ones are shown instead.
 
 Run:  python clock_display.py                   (on the display)
       python clock_display.py --gif clock.gif   (without hardware or MQTT)
@@ -28,22 +29,27 @@ from ledfx import Animator, Message
 from ledfx.effects import (EFFECT_INFO, EFFECTS, EffectInfo, Step, blend,
                            blinds, mask_from)
 from ledfx.recording import FakeClock, RecordingDevice, save_gif
-from ledfx.render import LEFT, PHANTOM
+from ledfx.render import LEFT, PHANTOM, TextRenderer
 
 ZONES = [(0, 4), (5, 7)]     # clock: 40 px, weekday, date, readings: 24 px
 CLOCK, INFO = 0, 1
-CLOCK_FONT, TEXT_FONT = "numeric7seg", "sysfont"
+CLOCK_FONT, TEXT_FONT, REST_FONT = "numeric7seg", "sysfont", "tiny"
 # The font's "1" is narrower than its other digits; this one is as wide,
 # so the digits never move.
 WIDE_ONE = [5, 0x00, 0x00, 0x00, 0x00, 0x7f]
 
 WEEKDAYS = ("MO", "DI", "MI", "DO", "FR", "SA", "SO")
+MONTHS = ("JAN", "FEB", "MÄR", "APR", "MAI", "JUN",
+          "JUL", "AUG", "SEP", "OKT", "NOV", "DEZ")
+# The tiny font has no umlauts: its "A" plus two dots on the top row
+TINY_A_UMLAUT = [3, 0x3d, 0x0a, 0x3d]
 
 REPLAY_INTERVAL = 30         # seconds between replays
 SHORT_SECOND = 10            # short readings at :10, long ones at :40
 SHORT_PAUSE = 1.5            # seconds a short reading stays
 
-CURSOR_IN_OUT = "wipe_cursor_down"   # short readings
+CURSOR_NEXT = "wipe_cursor_down"     # to and from short readings
+CURSOR_LEAVE = "wipe_cursor_down"    # clock and weekday before a scroll
 CURSOR_RETURN = "wipe_cursor_up"     # clock and weekday after a scroll
 DIGIT_BLINDS = "digit_blinds"        # registered by ClockDisplay
 SCROLL_DELAY = 0.022         # seconds per step of each effect
@@ -76,8 +82,9 @@ def digit_blinds(cells):
     old and the new image."""
     def effect(d, old, new, delay):
         rects = [(a, 0, b, d.H) for a, b in cells]
-        mask = mask_from(d, [r for r in rects
-                             if old.crop(r).tobytes() != new.crop(r).tobytes()])
+        mask = mask_from(d, [
+            r for r in rects
+            if old.crop(r).tobytes() != new.crop(r).tobytes()])
         for step in blinds(d, old, new, delay):
             yield Step(blend(old, step.image, mask), step.delay)
         yield Step(new, 0)
@@ -137,8 +144,13 @@ class ClockDisplay:
                                  max_queue=None, clock=clock)
         self.animator.set_font(CLOCK, CLOCK_FONT)
         self.animator.add_char("1", WIDE_ONE, z=CLOCK)
-        self.animator.set_font(INFO, TEXT_FONT)
         self.animator.set_alignment(INFO, LEFT)
+        # the right zone changes its font with what it shows
+        self._reading_font = TextRenderer(self.animator.zone(INFO).W, 8,
+                                          font_name=TEXT_FONT)
+        self._rest_font = TextRenderer(self.animator.zone(INFO).W, 8,
+                                       font_name=REST_FONT)
+        self._rest_font.add_char("Ä", TINY_A_UMLAUT)
         clock_zone = self.animator.zone(CLOCK)
         register_effect(DIGIT_BLINDS, digit_blinds(
             digit_cells(clock_zone.renderer, clock_zone.align)))
@@ -161,20 +173,30 @@ class ClockDisplay:
         message.validate()
         self.animator.zone(zone).enqueue(message)
 
+    def _set_invert(self, invert):
+        """Invert the right zone from now on, without changing what it
+        shows at this moment."""
+        zone = self.animator.zone(INFO)
+        if invert != zone.look.invert:
+            zone.image = zone.image.point(lambda p: 0 if p else 255)
+            self.animator.set_invert(INFO, invert)
+
     def _rest(self, effect):
         """Show the weekday or the date until the next replay."""
         t = self.now()
         weekday = not self._show_date
-        text = WEEKDAYS[t.weekday()] if weekday else t.strftime("%d.%m")
-        self.animator.set_invert(INFO, weekday and t.weekday() >= 5)
+        text = WEEKDAYS[t.weekday()] if weekday \
+            else f"{t.day} {MONTHS[t.month - 1]}"
+        self._set_invert(weekday and t.weekday() >= 5)
+        self.animator.zone(INFO).set_renderer(self._rest_font)
         self._enqueue(Message(text, effect, pause=0, delay=CURSOR_DELAY))
 
     # -------------------------------------------------------- replays ---
     def _start_replay(self, long_slot):
-        renderer = self.animator.zone(INFO).renderer
         short, long = [], []
         for text in self.provider.messages():
-            (short if renderer.layout(text).fits else long).append(text)
+            fits = self._reading_font.layout(text).fits
+            (short if fits else long).append(text)
         self._replaying = True
         if long_slot and long:
             self._start_takeover(long)
@@ -189,21 +211,21 @@ class ClockDisplay:
         self._rest(effect)
 
     def _play_short(self, texts):
-        if self.animator.get_invert(INFO):   # readings are not inverted
-            self.animator.set_invert(INFO, False)
-            self.animator.clear(INFO)
+        """One sweep from what the zone shows to each text in turn, then
+        one back to the weekday or date."""
+        self._set_invert(False)              # readings are not inverted
+        self.animator.zone(INFO).set_renderer(self._reading_font)
         for i, text in enumerate(texts):
             last = i == len(texts) - 1
             self._enqueue(Message(
-                text, CURSOR_IN_OUT, CURSOR_IN_OUT, pause=SHORT_PAUSE,
-                delay=CURSOR_DELAY,
-                on_done=(lambda _: self._end_replay("print")) if last
+                text, CURSOR_NEXT, pause=SHORT_PAUSE, delay=CURSOR_DELAY,
+                on_done=(lambda _: self._end_replay(CURSOR_NEXT)) if last
                 else None))
 
     def _start_takeover(self, texts):
-        """Scroll `texts` over the whole display, starting from what both
-        zones show now. Zones cannot overlap, so a second animator with
-        one zone takes over until it is done."""
+        """Wipe the display empty, starting from what both zones show
+        now, then scroll `texts` through it. Zones cannot overlap, so a
+        second animator with one zone takes over until it is done."""
         now = self.clock()
         for zone in self.animator.zones:     # finish a running print or
             while not zone.done:             # blinds: the zones stand
@@ -212,6 +234,7 @@ class ClockDisplay:
                             max_queue=None, clock=self.clock,
                             image=self.animator.frame(), set_contrast=False)
         takeover.set_font(0, TEXT_FONT)
+        takeover.post(Message("", CURSOR_LEAVE, pause=0, delay=CURSOR_DELAY))
         for text in texts:
             takeover.post(Message(text, "scroll_left", "scroll_left",
                                   pause=0, delay=SCROLL_DELAY,
@@ -220,6 +243,7 @@ class ClockDisplay:
 
     def _end_takeover(self):
         self._takeover = None
+        self.animator.set_invert(INFO, False)
         self.animator.clear()
         # enqueued, not left to the source, so both zones start together
         self._enqueue(self.clock_text.reappear(), CLOCK)

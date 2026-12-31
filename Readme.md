@@ -119,9 +119,9 @@ python clock_display.py --gif clock.gif   # without hardware or MQTT, with sampl
 ```
 
 - **Clock** (left five modules): 7-segment font, blinking colon, a leading zero stays dark but keeps its place. On a new minute only the digits that changed are redrawn, with `blinds`.
-- **Right three modules**: the weekday (`MO` … `SO`, inverted on Saturday and Sunday) or the date (`31.12`); they take turns after every replay.
-- **Second 10**: the short readings (those that fit the right zone) wipe in and out behind a cursor (`wipe_cursor_down`), 1.5 s each, while the clock keeps running.
-- **Second 40**: the long readings scroll across the whole display and push the clock out; afterwards clock and weekday or date return behind a cursor (`wipe_cursor_up`). Without long readings the short ones are shown instead.
+- **Right three modules**: the weekday (`MO` … `SO`, inverted on Saturday and Sunday) or the date (`31 DEZ`) in the tiny font; they take turns after every replay.
+- **Second 10**: the short readings (those that fit the right zone in sysfont) are shown for 1.5 s each while the clock keeps running. A cursor (`wipe_cursor_down`) wipes from the weekday or date to the first reading, from each reading to the next, and from the last one back.
+- **Second 40**: the long readings (those that do not fit the right zone). A cursor wipes the whole display empty from top to bottom (`wipe_cursor_down`), each reading scrolls through completely from right to left, and a cursor brings clock and weekday or date back from bottom to top (`wipe_cursor_up`). Without long readings the short ones are shown instead, as at second 10.
 
 Readings are only shown in these replays, not when they arrive. They are sorted by `weight` and expire after three minutes. `effect_in` and `effect_out` in the payload are ignored.
 
