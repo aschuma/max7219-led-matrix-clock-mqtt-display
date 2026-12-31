@@ -10,8 +10,10 @@ Start:
     python3 -m ledfx.demo --cascaded 4 --orientation -90
 Only some effects:
     python3 -m ledfx.demo --effects wipe dissolve slice
-Other font (built in: cp437, lcd, sinclair, speccy, tiny):
+Other font (built in: cp437, lcd, sinclair, speccy, tiny, and the
+Parola fonts sysfont, extascii, numeric7seg):
     python3 -m ledfx.demo --font lcd
+    python3 -m ledfx.demo --font sysfont --text "Grüße 21°C"
 Your own TTF font (e.g. a pixel font, 8 px high):
     python3 -m ledfx.demo --ttf /path/to/font.ttf --ttf-size 8
 BDF or PCF font (also .gz, e.g. from the xfonts-base package):
@@ -39,6 +41,7 @@ from .engine import Animator, Message
 from .fonts import (BITMAP_FONTS, ParolaFont, check_bitmap_font,
                     load_parola_fonts)
 from .glyphs import ICONS
+from .parola_fonts import PAROLA_FONTS
 from .sprites import SPRITES, Sprite, load_sprites
 from .recording import FakeClock, RecordingDevice, save_gif
 from .sequences import display_sequence, display_text, scroll_text
@@ -92,8 +95,10 @@ def build_parser(default_speed: float, default_mode: str
                          "(e.g. push_left) still work")
     ap.add_argument("--mode", choices=MODES, default=default_mode,
                     help="Demo flow (default: %(default)s)")
-    ap.add_argument("--font", choices=sorted(BITMAP_FONTS), default="cp437",
-                    help="Built-in bitmap font (default: cp437)")
+    ap.add_argument("--font", choices=sorted(BITMAP_FONTS) +
+                    sorted(PAROLA_FONTS), default="cp437",
+                    help="Built-in bitmap font or bundled Parola font "
+                         "(default: cp437)")
     ap.add_argument("--ttf", default=None,
                     help="Path to a TTF file (replaces --font)")
     ap.add_argument("--ttf-size", type=int, default=8)

@@ -165,10 +165,40 @@ anim.post(Message("Door open!"), zone=1, priority=True)       # next, before the
 
 Separate speeds for entry and exit: `anim.set_speed_in_out(zone, 1.0, 2.0)` or `Message(..., delay_in=0.02, delay_out=0.05)`. Also: `on_done` callbacks on messages and playlists, `shutdown(True/False)`, `set_intensity(level)`, `is_animation_advanced()`.
 
+#### Fonts
+
+Each zone has its own font, set with `anim.set_font(zone, ...)` (or `Display(..., font_name=...)`). The new font applies from the next message on. All fonts are 8 px high or less.
+
+| Font | How to use it |
+|---|---|
+| luma's bitmap fonts: `cp437` (default), `lcd`, `sinclair`, `speccy`, `tiny` | `anim.set_font(1, "lcd")`. Only `cp437` has umlauts; the others show `ä` as `ae`. |
+| Bundled Parola fonts: `sysfont`, `extascii`, `numeric7seg` (see below) | `anim.set_font(1, "sysfont")` |
+| Your own Parola / MD_MAX72XX font table, e.g. made with the [Font Builder](https://github.com/MajicDesigns/MD_MAX72XX/tree/main/Font%20Builder) | `fonts = load_parola_fonts("Font_Data.h")`, then `anim.set_font(1, parola_font=fonts["myFont"])` |
+| A BDF/PCF or TTF file (a pixel font) | `anim.set_font(1, bdf_path="5x8.pcf.gz")` or `anim.set_font(1, ttf_path="font.ttf", ttf_size=8)` |
+
+The bundled Parola fonts are in `ledfx/parola_fonts.py`, converted from MD_MAX72XX and MD_Parola; no copy of the Parola sources is needed. They are proportional, so more text fits than with `cp437`, and their glyphs are stored under Unicode characters, so plain Python strings such as `"Grüße 21°C"` or `"5 €"` work as they are:
+
+| Name | Object | Contents |
+|---|---|---|
+| `sysfont` | `SYSFONT` | Parola's standard font: ASCII, Latin-1 (umlauts, `ß`, `°`) and symbols (`€ ♥ ↑ ↓ ← → α β π ≤ ≥ √ ™`, ...) |
+| `extascii` | `EXT_ASCII` | The full Windows-1252 set: Latin-1 plus `€ „ “ ” – — … • ‰ ™ Š š Ž ž Œ œ Ÿ` |
+| `numeric7seg` | `NUMERIC_7SEG` | Digits in 7-segment style, `:` `.` `\|`, and `A`–`F` / `a`–`f`; no other letters (for a clock) |
+
+```python
+anim.set_font(0, "numeric7seg")          # clock zone
+anim.set_font(1, "sysfont")              # message zone
+```
+
+A Parola font shows a character it does not have as `?`, or leaves it out if the font has no `?` either (like `numeric7seg`).
+
+Demo: `python -m ledfx.demo --font sysfont --text "Grüße 21°C"`, or with your own font table `--parola-font FILE[:NAME]`.
+
+#### Custom characters and spacing
+
 Custom characters and icons work with every font. A key is a single character or a token, and glyphs use Parola's format (width, then one byte per column, bit 0 = top row). A starter set of icons is included:
 
 ```python
-from ledfx import ICONS, from_art, load_parola_fonts
+from ledfx import ICONS, from_art
 
 anim.add_chars(ICONS)                    # {sun} {cloud} {rain} {snow} {up} {down} {left} {right} {wifi} {bell} {heart} {mqtt} °
 anim.add_char("{box}", from_art("###", "#.#", "###"))
@@ -177,19 +207,29 @@ anim.post(Message("\\{sun}"), zone=1)    # a backslash shows the token itself
 
 anim.set_char_spacing(1, 2)              # blank columns between characters
 anim.set_scroll_spacing(1, 8)            # long texts (overflow="scroll") follow each other 8 columns apart
-
-fonts = load_parola_fonts("Font_Data.h") # Parola / MD_MAX72XX font tables (e.g. Font Builder output), 8 px high
-anim.set_font(1, parola_font=fonts["numeric7Seg"])
 ```
 
-Demo: `python -m ledfx.demo --icons --text "{sun} 21°" --parola-font FILE[:NAME] --char-spacing 2`
+Demo: `python -m ledfx.demo --icons --text "{sun} 21°" --char-spacing 2`
 
-The `sprite` effect runs an animated sprite through the zone; on entry it reveals the text, on exit it wipes it out. Sprites are set per zone (or per message) in Parola's format, and the sprite tables from Parola's example sketches can be loaded directly:
+#### Sprites and zone effects
+
+The `sprite` effect runs an animated sprite through the zone; on entry it reveals the text, on exit it wipes it out. The effect needs a sprite, set per zone (or per message); without one, the text simply appears or disappears. Three sprites are built in (`arrow`, `chevrons`, `walker`), and you can draw your own:
 
 ```python
-from ledfx import SPRITES, Sprite, load_sprites
+from ledfx import SPRITES, Sprite
 
-anim.set_sprite_data(1, SPRITES["walker"])                 # built in: arrow, chevrons, walker
+anim.set_sprite_data(1, SPRITES["walker"])                 # built-in sprite
+anim.post(Message("Hi", "sprite", "sprite"), zone=1)
+
+ball = Sprite.from_art((".##.", "####", "####", ".##."))   # your own sprite (one frame)
+anim.post(Message("Hi", "sprite", "sprite", sprite_in=ball), zone=1)
+```
+
+Optionally, `load_sprites()` reads the sprites of Parola's example sketches (pacman, ghost, rocket, ...) from a copy of `Parola_Sprites_Library.ino` from [MD_Parola's examples](https://github.com/MajicDesigns/MD_Parola/tree/main/examples). These are not bundled, so only this needs the file:
+
+```python
+from ledfx import load_sprites
+
 pac = load_sprites("Parola_Sprites_Library.ino")["pacman1"]
 anim.post(Message("Hi", "sprite", "sprite", sprite_in=pac), zone=1)
 ```
@@ -222,17 +262,19 @@ pytest
 
 On the Raspberry Pi, `pip install -r requirements-dev.txt` works too.
 
+A few tests compare against the original Parola sources. They look for a checkout of [MD_Parola](https://github.com/MajicDesigns/MD_Parola) and [MD_MAX72XX](https://github.com/MajicDesigns/MD_MAX72XX) in `_parola/` (not part of this repository) and are skipped without it.
+
 ## 🙏 Credits
 
 - [Richard Hull](https://github.com/rm-hull) for the excellent [luma.led_matrix](https://github.com/rm-hull/luma.led_matrix) driver
-- [Marco Colli](https://github.com/MajicDesigns) for [MD_Parola](https://github.com/MajicDesigns/MD_Parola), the model for the text effects
+- [Marco Colli](https://github.com/MajicDesigns) for [MD_Parola](https://github.com/MajicDesigns/MD_Parola) and [MD_MAX72XX](https://github.com/MajicDesigns/MD_MAX72XX), the model for the text effects and the source of the bundled fonts
 - All contributors to this project
 
 ## 📄 License
 
 This project is licensed under the MIT License - see the LICENSE file for details, with one exception:
 
-**Parola notice:** portions of the code in the `ledfx/` package are inspired by, and partly ported from, the Arduino libraries [MD_Parola](https://github.com/MajicDesigns/MD_Parola) and [MD_MAX72XX](https://github.com/MajicDesigns/MD_MAX72XX), Copyright (C) 2012-2023 Marco Colli, which are licensed under the [GNU Lesser General Public License v2.1](licenses/lgpl-2.1.txt). The `ledfx/` package is therefore licensed under the **GNU Lesser General Public License, version 2.1 or later** (`LGPL-2.1-or-later`), as stated in the header of each of its files. What was ported and what was changed is listed in [licenses/parola-notice.txt](licenses/parola-notice.txt).
+**Parola notice:** portions of the code in the `ledfx/` package are inspired by, and partly ported from, the Arduino libraries [MD_Parola](https://github.com/MajicDesigns/MD_Parola) and [MD_MAX72XX](https://github.com/MajicDesigns/MD_MAX72XX), Copyright (C) 2012-2023 Marco Colli, which are licensed under the [GNU Lesser General Public License v2.1](licenses/lgpl-2.1.txt). The `ledfx/` package is therefore licensed under the **GNU Lesser General Public License, version 2.1 or later** (`LGPL-2.1-or-later`), as stated in the header of each of its files. This includes the three bundled fonts in `ledfx/parola_fonts.py`. What was ported and what was changed is listed in [licenses/parola-notice.txt](licenses/parola-notice.txt).
 
 Third-party license texts are in the [licenses](licenses) folder.
 

@@ -101,8 +101,11 @@ class ParolaFont:
 
     glyphs maps a character code to its column bytes, bit 0 = top row.
     Text characters are looked up by `ord(char)`, or, if `encoding` is
-    set, by the byte the encoding gives (e.g. "cp437" for the MD_MAX72XX
-    system font, whose codes 128-255 follow code page 437).
+    set, by the byte the encoding gives. ord() fits tables whose codes
+    128-255 follow Latin-1, like the current MD_MAX72XX system font; a
+    table in code page 437 (MD_MAX72XX's old font, USE_NEW_FONT 0) needs
+    encoding="cp437", one in Windows-1252 (Parola's ExtASCII) "cp1252".
+    The bundled fonts in parola_fonts.py are keyed by Unicode already.
     """
     glyphs: Dict[int, List[int]]
     height: int = 8

@@ -26,7 +26,8 @@ What was used
 
 No C/C++ source file of these libraries is included in this repository. The
 `ledfx/` package is a Python reimplementation for luma.led_matrix that
-follows MD_Parola's design and behaviour:
+follows MD_Parola's design and behaviour, and it bundles three of their
+fonts as Python data:
 
 - the text effects (print, wipe, scroll, scan, grow, diagonal scroll,
   opening/closing with cursor, slice, mesh, blinds, dissolve, fade, sprite,
@@ -38,8 +39,18 @@ follows MD_Parola's design and behaviour:
 - custom characters (addChar/delChar), character spacing and scroll spacing;
 - the font table format of MD_MAX72XX / MD_Parola (read by
   ledfx/fonts.py) and the sprite table format of Parola's examples (read by
-  ledfx/sprites.py). Neither fonts nor sprites of these libraries are
-  bundled; they can be loaded at runtime from the user's own copy.
+  ledfx/sprites.py);
+- ledfx/parola_fonts.py: the font data of three fonts, converted to Python:
+    SYSFONT       _sysfont from MD_MAX72XX/src/MD_MAX72xx_font.cpp
+                  (the USE_NEW_FONT version)
+    EXT_ASCII     ExtASCII from MD_Parola/examples/Parola_UFT-8_Display/
+                  Parola_Fonts_data.h
+    NUMERIC_7SEG  numeric7Seg from MD_Parola/examples/Parola_Zone_TimeMsg/
+                  Font_Data.h
+  The column bytes are unchanged; each glyph is stored under the Unicode
+  character it shows instead of its 8-bit code. Parola's sprite tables and
+  other fonts are not bundled; they can be loaded at runtime from the
+  user's own copy.
 
 
 Changes (notice under LGPL-2.1, section 2a)
@@ -50,6 +61,10 @@ and adapted them to luma.led_matrix and PIL images, a fixed 64x8 display of
 8 cascaded MAX7219 modules, zones of whole modules, a message queue instead
 of interrupting animations, dithered fades inside zones, and additional
 effects of our own (checker, interlace).
+
+2026-12, aschuma: converted the fonts _sysfont, ExtASCII and numeric7Seg to
+Python (ledfx/parola_fonts.py), keyed by Unicode characters; dropped the
+empty glyphs and _sysfont's code 144 (a second copy of the degree sign).
 
 
 License of the ported code

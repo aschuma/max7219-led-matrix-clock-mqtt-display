@@ -35,6 +35,7 @@ from luma.core.legacy.font import proportional
 
 from .fonts import (BITMAP_FONTS, ParolaFont, load_bitmap_font,
                     prepare_bitmap_text)
+from .parola_fonts import PAROLA_FONTS
 
 Img = Image.Image
 
@@ -112,7 +113,11 @@ class RenderedText:
 class TextRenderer:
     """Draws text into 1-bit images of height `height`, using a luma bitmap
     font, a Parola font table, a BDF/PCF font or a TTF font.
-    Precedence: BDF/PCF over TTF over Parola over the luma bitmap font."""
+    Precedence: BDF/PCF over TTF over Parola over the luma bitmap font.
+
+    font_name is a luma font (BITMAP_FONTS) or a bundled Parola font
+    (PAROLA_FONTS: "sysfont", "extascii", "numeric7seg"); parola_font,
+    if given, takes precedence over a Parola font_name."""
 
     def __init__(self, width: int, height: int, font_name: str = "cp437",
                  ttf_path: Optional[str] = None, ttf_size: int = 8,
@@ -121,7 +126,7 @@ class TextRenderer:
                  char_spacing: int = 1,
                  custom_chars: Optional[Mapping[str, Sequence[int]]] = None
                  ) -> None:
-        if font_name not in BITMAP_FONTS:
+        if font_name not in BITMAP_FONTS and font_name not in PAROLA_FONTS:
             raise ValueError(f"Unknown font: {font_name}")
         self.W: int = width
         self.H: int = height
@@ -134,7 +139,8 @@ class TextRenderer:
         self.bdf_height: int = (
             self.bdf.getmask("Agjp|").size[1] if self.bdf else 0)
         self.ttf_y: int = ttf_y
-        self.parola: Optional[ParolaFont] = parola_font
+        self.parola: Optional[ParolaFont] = (
+            parola_font or PAROLA_FONTS.get(font_name))
         self.char_spacing: int = 1
         self.set_char_spacing(char_spacing)
         self.custom: Dict[str, List[int]] = {}

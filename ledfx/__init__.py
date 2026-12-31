@@ -30,6 +30,7 @@ from .fonts import (BITMAP_FONTS, ParolaFont, check_bitmap_font,
                     load_bitmap_font, load_parola_fonts, parse_parola_font,
                     prepare_bitmap_text)
 from .glyphs import ICONS, from_art
+from .parola_fonts import EXT_ASCII, NUMERIC_7SEG, PAROLA_FONTS, SYSFONT
 from .render import (CENTER, LEFT, RIGHT, RenderedText, TextRenderer,
                      check_align)
 from .sequences import (display_sequence, display_text, marquee,
@@ -42,6 +43,7 @@ from .transform import FLIP_LR, FLIP_UD, ZoneLook
 __all__ = list(_effects.__all__) + [
     "ANIMATION_SPEED", "BASE_DELAY", "BITMAP_FONTS", "CENTER", "LEFT",
     "RIGHT", "FLIP_LR", "FLIP_UD", "ICONS",
+    "EXT_ASCII", "NUMERIC_7SEG", "PAROLA_FONTS", "SYSFONT",
     "Animator", "ClockSource", "Display", "Message", "Pacer", "ParolaFont",
     "Playlist", "RenderedText", "Source", "State", "TextRenderer", "Zone",
     "ZoneLook",
