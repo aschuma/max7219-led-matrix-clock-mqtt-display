@@ -29,10 +29,11 @@ class ClockSource:
     The text is checked whenever the zone is idle. When only the seconds
     changed (e.g. with fmt "%H:%M:%S"), the new text is printed without an
     effect; when the minute changed, `effect` is used. The first text is
-    printed.
+    printed, and so is the time when it returns after the zone has shown
+    something else (a posted message, clear(), ...).
 
     fmt:    strftime format, e.g. "%H:%M" or "%H:%M:%S"
-    effect: entry effect for a new minute, e.g. "scroll_up"
+    effect: entry effect for a new minute, e.g. "scroll_up" or "random"
     blink:  characters that blink (dark in the second half of every
             second), e.g. ":"; they keep their width, so the digits do
             not move, also with proportional fonts. "" = no blinking.
@@ -43,7 +44,8 @@ class ClockSource:
                  align: Optional[str] = None, delay: float = BASE_DELAY,
                  blink: str = "",
                  now: Callable[[], datetime] = datetime.now) -> None:
-        resolve_effect(effect)
+        if effect != "random":
+            resolve_effect(effect)
         self.blink = blink
         self.fmt = fmt
         self.effect = effect
@@ -58,6 +60,11 @@ class ClockSource:
         or half second with blinking."""
         interval = 500_000 if self.blink else 1_000_000
         return (interval - self.now().microsecond % interval) / 1_000_000
+
+    def refresh(self) -> None:
+        """The zone has shown something else: give the text again, printed
+        without an effect."""
+        self._text = None
 
     def __call__(self) -> Optional[Message]:
         t = self.now()

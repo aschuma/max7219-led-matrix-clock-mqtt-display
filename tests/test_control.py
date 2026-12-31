@@ -297,6 +297,71 @@ def test_clock_zone_next_to_message_zone():
         r.render("12:35").tobytes()
 
 
+def clock_anim():
+    anim, dev, clock = make()
+    start = datetime(2026, 12, 30, 12, 0, 5)
+    anim.set_source(0, ClockSource("%H:%M", now=lambda: start +
+                                   timedelta(seconds=clock.now)))
+    anim.tick()
+    return anim, dev, clock, TextRenderer(64, 8).render("12:00").tobytes()
+
+
+def test_clock_returns_after_a_posted_message():
+    anim, dev, clock, time_shown = clock_anim()
+    assert dev.images[-1].tobytes() == time_shown
+    anim.post(Message("Door!", pause=1))
+    anim.run_until_done()
+    assert dev.images[-1].tobytes() != time_shown
+    assert anim.next_deadline() <= clock.now      # asked at once
+    anim.tick()
+    assert dev.images[-1].tobytes() == time_shown
+    assert anim.zones[0].message.effect_in == "print"
+
+
+def test_clock_returns_after_clear():
+    anim, dev, clock, time_shown = clock_anim()
+    anim.run_until_done()
+    anim.clear(0)
+    anim.tick()
+    assert dev.images[-1].tobytes() == time_shown
+
+
+def test_clock_source_accepts_random_effect():
+    now = FakeNow(datetime(2026, 12, 30, 12, 34, 50))
+    src = ClockSource(effect="random", now=now)
+    src()
+    now.t += timedelta(seconds=15)
+    assert src().effect_in == "random"
+    with pytest.raises(KeyError):
+        ClockSource(effect="nope")
+
+
+def test_failing_source_is_logged_once_until_it_works_again(caplog):
+    fail = [True]
+
+    def src():
+        if fail[0]:
+            raise RuntimeError("boom")
+        return None
+
+    anim, _, clock = make()
+    anim.set_source(0, src)
+
+    def poll(seconds):
+        end = clock.now + seconds
+        while clock.now < end:
+            anim.tick()
+            clock.advance(0.01)
+
+    poll(1)
+    assert caplog.text.count("source of zone 0 failed") == 1
+    fail[0] = False
+    poll(0.2)
+    fail[0] = True
+    poll(0.2)
+    assert caplog.text.count("source of zone 0 failed") == 2
+
+
 def test_source_is_not_asked_while_zone_is_busy():
     calls = []
 

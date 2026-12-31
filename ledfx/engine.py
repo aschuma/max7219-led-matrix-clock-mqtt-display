@@ -156,7 +156,11 @@ class Playlist:
 # A text source: called when its zone has nothing to do; returns a message
 # to show, or None to keep the current text. An idle zone asks every
 # SOURCE_POLL_INTERVAL seconds; a source with a method next_delay() -> float
-# (seconds from now) is asked again after that time instead. See
+# (seconds from now) is asked again after that time instead. When the zone
+# has shown something else since the source's last message (a posted
+# message, clear(), reset(), set_zone()), a source with a method refresh()
+# is told so and asked at once; it should then return its text again.
+# A source that raises is logged once and asked again as usual. See
 # sources.ClockSource.
 Source = Callable[[], Optional[Message]]
 
@@ -213,6 +217,9 @@ class Zone:
         self.playlist: Optional[Playlist] = None
         self.source: Optional[Source] = None
         self._source_due = 0.0
+        self._source_message: Optional[Message] = None  # its last message
+        self._source_stale = False   # the zone shows something else
+        self._source_failed = False
         self._next_item = 0                     # playlist position
         self._item_ends_pass = False            # current item is the last
         self.suspended = False
@@ -266,6 +273,7 @@ class Zone:
         self.renderer = self.renderer.with_width(self.W)
         self.image = self.blank()
         self.dirty = True
+        self._source_is_stale()
 
     def set_renderer(self, renderer: TextRenderer) -> None:
         self.renderer = renderer.with_width(self.W)
@@ -339,6 +347,7 @@ class Zone:
         its next step."""
         self.image = self.blank()
         self.dirty = True
+        self._source_is_stale()
 
     def reset(self) -> None:
         """Restart the current message from the beginning (blank zone,
@@ -390,15 +399,36 @@ class Zone:
         assert self.source is not None
         self._source_due = now + SOURCE_POLL_INTERVAL
         try:
+            if self._source_stale:
+                self._source_stale = False
+                refresh = getattr(self.source, "refresh", None)
+                if refresh is not None:
+                    refresh()
             msg = self.source()
             next_delay = getattr(self.source, "next_delay", None)
             if next_delay is not None:
                 self._source_due = now + next_delay()
             if msg is not None:
                 msg.validate()
+                self._source_message = msg
                 self.enqueue(msg)
+            self._source_failed = False
         except Exception:
-            log.exception("ledfx: source of zone %d failed", self.index)
+            if not self._source_failed:       # not again with every poll
+                log.exception("ledfx: source of zone %d failed (logged "
+                              "once until it works again)", self.index)
+            self._source_failed = True
+
+    def _source_is_stale(self) -> None:
+        """The zone no longer shows the source's text: ask it now."""
+        self._source_stale = True
+        self._source_due = 0.0
+
+    def set_source(self, source: Optional[Source], now: float) -> None:
+        self.source = source
+        self._source_due = now
+        self._source_message = None
+        self._source_stale = self._source_failed = False
 
     def _schedule(self, now: float, seconds: float) -> None:
         self._pacer.plan(seconds, now)
@@ -457,6 +487,8 @@ class Zone:
 
     def _start_message(self, msg: Message) -> None:
         self.message = msg
+        if msg is not self._source_message:
+            self._source_is_stale()
         align = msg.align or self.align
         if msg.overflow == "scroll":
             text = self.renderer.layout(msg.text, RIGHT)
@@ -709,9 +741,7 @@ class Animator:
         it."""
         if not self.zone(z).assigned:
             raise ValueError(f"zone {z} has no modules; call set_zone()")
-        zone = self.zone(z)
-        zone.source = source
-        zone._source_due = self._clock()
+        self.zone(z).set_source(source, self._clock())
 
     # ------------------------------------------------ display control ---
     def shutdown(self, flag: bool) -> None:
