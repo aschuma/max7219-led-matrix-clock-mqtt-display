@@ -119,6 +119,13 @@ Run the demo on the display:
 python -m ledfx.demo --effects wipe dissolve slice
 ```
 
+`ledfx/examples/` has one small, commented example per feature: `hello`, `effects`, `alignment`, `scrolling`, `zones`, `clock`, `playlist`, `fonts`, `custom_chars`, `sprites`, `zone_effects`, `speed` and `brightness`. Each runs on the display, or without hardware with `--gif PATH`, which writes an animated GIF. Their shared 64×8 setup (`open_display()` in `ledfx/examples/common.py`) can be reused in your own scripts:
+
+```bash
+python -m ledfx.examples.fonts                  # on the display
+python -m ledfx.examples.fonts --gif fonts.gif  # without hardware
+```
+
 Effects: `print`, `wipe`, `wipe_rl`, `wipe_up`, `wipe_down`, `wipe_cursor`, `wipe_cursor_down`, `opening`, `closing`, `opening_cursor`, `closing_cursor`, `scroll_left`, `scroll_right`, `scroll_up`, `scroll_down`, `scroll_up_left`, `scroll_up_right`, `scroll_down_left`, `scroll_down_right`, `scan_horiz`, `scan_horizx`, `scan_vert`, `scan_vertx`, `grow_up`, `grow_down`, `slice`, `mesh`, `blinds`, `dissolve`, `random_dots`, `fade`, `checker`, `interlace`, `sprite`, `no_effect` and `random`. Like in Parola, the scan, grow, diagonal, cursor and slice effects leave differently from how they enter (`ledfx.EFFECT_INFO` describes each effect); when one text replaces another, the old text leaves first and then the new one enters. `set_effect_speed("slice", 2.0)` makes one effect faster or slower everywhere.
 
 Use it without blocking, for example next to the clock or from an MQTT callback. Messages wait in a queue and never interrupt each other:
