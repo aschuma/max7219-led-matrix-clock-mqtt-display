@@ -154,5 +154,17 @@
  "sprite||Abc 0123": {
   "digest": "97e2f2a6e347efdbb6b834c75118933e72edadc1",
   "steps": 71
+ },
+ "wipe_cursor_up|Abc 0123|": {
+  "digest": "a09b54e57f602b632b39a67ebaa4c3760568bc1c",
+  "steps": 10
+ },
+ "wipe_cursor_up|Hallo|Welt äöü": {
+  "digest": "8cc13332b09eb37dd12d4ceb5cd110932e42de60",
+  "steps": 10
+ },
+ "wipe_cursor_up||Abc 0123": {
+  "digest": "83724899c6fe6694cceaabd0a7ceffb90c4d8b56",
+  "steps": 10
  }
 }

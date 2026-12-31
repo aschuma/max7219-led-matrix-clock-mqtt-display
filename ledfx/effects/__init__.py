@@ -31,8 +31,8 @@ from . import parola
 from .openclose import closing, opening
 from .parola import exit_then_enter, no_effect, two_way
 from .scroll import scroll_down, scroll_left, scroll_right, scroll_up
-from .wipe import (print_, wipe, wipe_cursor, wipe_cursor_down, wipe_down,
-                   wipe_right_to_left, wipe_up)
+from .wipe import (print_, wipe, wipe_cursor, wipe_cursor_down,
+                   wipe_cursor_up, wipe_down, wipe_right_to_left, wipe_up)
 
 log = logging.getLogger("ledfx")
 
@@ -91,6 +91,7 @@ EFFECT_INFO: Dict[str, EffectInfo] = {i.name: i for i in [
     _same("wipe_down", wipe_down, "wipe"),
     _same("wipe_cursor", wipe_cursor, "wipe"),
     _same("wipe_cursor_down", wipe_cursor_down, "wipe"),
+    _same("wipe_cursor_up", wipe_cursor_up, "wipe"),
     _same("opening", opening, "open_close"),
     _same("closing", closing, "open_close"),
     _pair("opening_cursor", "open_close"),
@@ -216,7 +217,8 @@ __all__ = [
     "Player", "Rect", "Step", "Steps", "Surface", "blend",
     "get_effect", "mask_from", "resolve_effect", "run_effect",
     "print_", "wipe", "wipe_right_to_left", "wipe_up", "wipe_down",
-    "wipe_cursor", "wipe_cursor_down", "opening", "closing",
+    "wipe_cursor", "wipe_cursor_down", "wipe_cursor_up", "opening",
+    "closing",
     "scroll_left", "scroll_right", "scroll_up", "scroll_down",
     "mesh", "blinds", "dissolve", "random_dots", "fade", "checker",
     "interlace", "no_effect", "opening_cursor", "closing_cursor",

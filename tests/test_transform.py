@@ -46,6 +46,17 @@ def test_zone_effects(setup, expected):
     assert zone_part(img, 32, 64).tobytes() == expected.tobytes()
 
 
+def test_inverted_text_of_a_parola_font_is_dark():
+    anim, dev = make(zones=[(0, 3), (4, 7)])
+    anim.set_font(1, "sysfont")
+    anim.set_invert(1, True)
+    anim.post(Message("Ab", align=LEFT), zone=1)
+    anim.run_until_done()
+    text = TextRenderer(32, 8, font_name="sysfont").render("Ab", LEFT)
+    shown = zone_part(dev.images[-1], 32, 64)
+    assert ImageChops.logical_xor(shown, text).histogram()[255] == 32 * 8
+
+
 def test_inverted_zone_is_lit_when_empty():
     anim, dev = make(zones=[(0, 3), (4, 7)])
     anim.set_invert(1, True)
@@ -94,7 +105,9 @@ def test_every_effect_works_flipped_and_inverted(name):
     shown = dev_l.images[start:]
     assert len(dev_p.images) == len(shown)
     for a, b in zip(dev_p.images, shown):
-        assert b.tobytes() == ImageChops.invert(ImageOps.mirror(a)).tobytes()
+        # every lit pixel is dark, also the bars the effects store as 1
+        assert ImageChops.logical_xor(b, ImageOps.mirror(a)).histogram()[
+            255] == 64 * 8
 
 
 def test_display_look_applies_to_blocking_playback():

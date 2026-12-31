@@ -109,6 +109,22 @@ before the next item in the periodic date and sensor recap. The recap sorts
 cached readings by `weight` and expires them after three minutes; a recap
 that is still playing is finished before the next one starts.
 
+### Alternative display: `clock_display.py`
+
+`clock_display.py` is a second program for the same display and the same MQTT readings, with a different look. Start it instead of `__init__.py`:
+
+```bash
+python clock_display.py                   # on the display
+python clock_display.py --gif clock.gif   # without hardware or MQTT, with sample readings
+```
+
+- **Clock** (left five modules): 7-segment font, blinking colon, a leading zero stays dark but keeps its place. On a new minute only the digits that changed are redrawn, with `blinds`.
+- **Right three modules**: the weekday (`MO` … `SO`, inverted on Saturday and Sunday) or the date (`31.12`); they take turns after every replay.
+- **Second 10**: the short readings (those that fit the right zone) wipe in and out behind a cursor (`wipe_cursor_down`), 1.5 s each, while the clock keeps running.
+- **Second 40**: the long readings scroll across the whole display and push the clock out; afterwards clock and weekday or date return behind a cursor (`wipe_cursor_up`). Without long readings the short ones are shown instead.
+
+Readings are only shown in these replays, not when they arrive. They are sorted by `weight` and expire after three minutes. `effect_in` and `effect_out` in the payload are ignored.
+
 ## ✨ Text Effects (`ledfx`)
 
 The `ledfx` package ports text effects from the Arduino library [MD_Parola](https://github.com/MajicDesigns/MD_Parola) to luma (wipe, scroll, diagonal scroll, opening/closing with cursor, grow, slice, mesh, blinds, dissolve, fade, …).
@@ -126,7 +142,7 @@ python -m ledfx.examples.fonts                  # on the display
 python -m ledfx.examples.fonts --gif fonts.gif  # without hardware
 ```
 
-Effects: `print`, `wipe`, `wipe_rl`, `wipe_up`, `wipe_down`, `wipe_cursor`, `wipe_cursor_down`, `opening`, `closing`, `opening_cursor`, `closing_cursor`, `scroll_left`, `scroll_right`, `scroll_up`, `scroll_down`, `scroll_up_left`, `scroll_up_right`, `scroll_down_left`, `scroll_down_right`, `grow_up`, `grow_down`, `slice`, `mesh`, `blinds`, `dissolve`, `random_dots`, `fade`, `checker`, `interlace`, `sprite`, `no_effect` and `random`. Like in Parola, the grow, diagonal, cursor and slice effects leave differently from how they enter (`ledfx.EFFECT_INFO` describes each effect); when one text replaces another, the old text leaves first and then the new one enters. `set_effect_speed("slice", 2.0)` makes one effect faster or slower everywhere.
+Effects: `print`, `wipe`, `wipe_rl`, `wipe_up`, `wipe_down`, `wipe_cursor`, `wipe_cursor_down`, `wipe_cursor_up`, `opening`, `closing`, `opening_cursor`, `closing_cursor`, `scroll_left`, `scroll_right`, `scroll_up`, `scroll_down`, `scroll_up_left`, `scroll_up_right`, `scroll_down_left`, `scroll_down_right`, `grow_up`, `grow_down`, `slice`, `mesh`, `blinds`, `dissolve`, `random_dots`, `fade`, `checker`, `interlace`, `sprite`, `no_effect` and `random`. Like in Parola, the grow, diagonal, cursor and slice effects leave differently from how they enter (`ledfx.EFFECT_INFO` describes each effect); when one text replaces another, the old text leaves first and then the new one enters. `set_effect_speed("slice", 2.0)` makes one effect faster or slower everywhere.
 
 Use it without blocking, for example next to the clock or from an MQTT callback. Messages wait in a queue and never interrupt each other:
 

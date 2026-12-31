@@ -34,7 +34,7 @@ NEW_WITHOUT_REFERENCE = {
     "dissolve", "blinds",
     "no_effect", "opening_cursor", "closing_cursor", "scroll_up_left",
     "scroll_up_right", "scroll_down_left", "scroll_down_right",
-    "grow_up", "grow_down", "slice", "sprite",
+    "grow_up", "grow_down", "slice", "sprite", "wipe_cursor_up",
 }
 
 DATA = os.path.join(os.path.dirname(__file__), "data")

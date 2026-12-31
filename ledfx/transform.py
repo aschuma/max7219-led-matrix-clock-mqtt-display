@@ -20,7 +20,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from PIL import Image, ImageChops, ImageOps
+from PIL import Image, ImageOps
 
 Img = Image.Image
 
@@ -61,5 +61,7 @@ class ZoneLook:
         if self.flip_lr:
             img = ImageOps.mirror(img)
         if self.invert:
-            img = ImageChops.invert(img)
+            # not ImageChops.invert: a lit pixel may be stored as 1, which
+            # that turns into 254, still lit
+            img = img.point(lambda p: 0 if p else 255)
         return img

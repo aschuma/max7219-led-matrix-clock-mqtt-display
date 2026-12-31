@@ -55,3 +55,12 @@ def wipe_cursor_down(d: Canvas, old: Img, new: Img, delay: float) -> Steps:
         if y < d.H:
             f.paste(1, (0, y, d.W, y + 1))
         yield Step(f, delay)
+
+
+def wipe_cursor_up(d: Canvas, old: Img, new: Img, delay: float) -> Steps:
+    """Like wipe_up, with a lit row ahead of the edge."""
+    for y in range(d.H + 1):
+        f = blend(old, new, mask_from(d, [(0, d.H - y, d.W, d.H)]))
+        if y < d.H:
+            f.paste(1, (0, d.H - y - 1, d.W, d.H - y))
+        yield Step(f, delay)

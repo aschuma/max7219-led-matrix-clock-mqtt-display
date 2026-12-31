@@ -6,9 +6,9 @@
 """Cursor effects: a lit bar runs ahead of the edge that reveals or
 removes the text.
 
-- wipe_cursor, wipe_cursor_down: a wipe from left to right or from top
-  to bottom with a lit column or row at the edge. They take one sweep
-  from the old text to the new one.
+- wipe_cursor, wipe_cursor_down, wipe_cursor_up: a wipe from left to
+  right, from top to bottom or from bottom to top with a lit column or
+  row at the edge. They take one sweep from the old text to the new one.
 - opening_cursor, closing_cursor: two lit bars, moving apart from the
   middle or together from the ends. Like in Parola, they enter and leave
   differently, and a change of text runs the exit, then the entry.
@@ -35,6 +35,7 @@ def main(argv=None):
         # in and out with the same effect
         show(ex, "WIPE", "wipe_cursor", "wipe_cursor")
         show(ex, "DOWN", "wipe_cursor_down", "wipe_cursor_down")
+        show(ex, "UP", "wipe_cursor_up", "wipe_cursor_up")
         show(ex, "OPENING", "opening_cursor", "opening_cursor")
         show(ex, "CLOSING", "closing_cursor", "closing_cursor")
 

@@ -1,0 +1,150 @@
+from datetime import datetime, timedelta
+from types import SimpleNamespace
+
+import pytest
+from PIL import ImageChops
+
+import clock_display
+from clock_display import CLOCK, INFO, ClockDisplay, clock_text, digit_cells
+from ledfx.effects import EFFECT_INFO, EFFECTS
+from ledfx.recording import FakeClock, RecordingDevice
+from ledfx.render import LEFT
+
+THURSDAY = datetime(2026, 12, 31, 12, 0, 0)
+SATURDAY = datetime(2027, 1, 2, 12, 0, 0)
+SHORT, LONG = "21°", "Kitchen 21.5°C"
+
+
+@pytest.fixture(autouse=True)
+def unregister_digit_blinds():
+    yield
+    EFFECT_INFO.pop(clock_display.DIGIT_BLINDS, None)
+    EFFECTS.pop(clock_display.DIGIT_BLINDS, None)
+
+
+def make(start, messages=()):
+    clock = FakeClock()
+    device = RecordingDevice(clock=clock)
+    provider = SimpleNamespace(messages=lambda: list(messages))
+    display = ClockDisplay(device, provider, clock=clock,
+                           now=lambda: start + timedelta(seconds=clock.now))
+    return display, device, clock
+
+
+def run(display, clock, until, watch=lambda: None):
+    """Tick until `until` (seconds, or a condition); watch() after each."""
+    stop = until if callable(until) else lambda: clock.now >= until
+    while not stop():
+        display.tick()
+        watch()
+        clock.sleep(max(0.001, display.next_deadline() - clock.now))
+
+
+def lit(image):
+    return sum(image.histogram()[1:])
+
+
+def info_text(display, text):
+    return display.animator.zone(INFO).renderer.render(text, LEFT)
+
+
+def cells_of(display):
+    zone = display.animator.zone(CLOCK)
+    return [(a, 0, b, 8) for a, b in digit_cells(zone.renderer, zone.align)]
+
+
+def test_leading_zero_is_dark_and_no_digit_moves():
+    images = []
+    for hour in (9, 19):
+        display, _, _ = make(THURSDAY.replace(hour=hour, minute=5, second=20))
+        display.tick()
+        images.append(display.animator.zone(CLOCK).image)
+    nine, nineteen = images
+    cells = cells_of(display)
+    assert nine.crop(cells[0]).getbbox() is None
+    assert nineteen.crop(cells[0]).getbbox() is not None
+    rest = (cells[1][0], 0, 40, 8)           # "9:05" in both
+    assert nine.crop(rest).tobytes() == nineteen.crop(rest).tobytes()
+
+
+def test_new_minute_plays_blinds_on_the_changed_digits_only():
+    display, device, clock = make(THURSDAY.replace(minute=39, second=59,
+                                                   microsecond=400_000))
+    run(display, clock, 1.4)
+    hours, hour_units, tens, units = cells_of(display)
+    kept = (hours[0], 0, hour_units[2], 8)   # "12"
+    first = device.images[0]
+    assert first.crop(kept).getbbox() is not None
+    for image in device.images:
+        assert image.crop(kept).tobytes() == first.crop(kept).tobytes()
+    for cell in (tens, units):
+        assert any(lit(image.crop(cell)) == 5 * 8
+                   for image in device.images)        # blinds closed
+    zone = display.animator.zone(CLOCK)
+    expected = zone.renderer.render(clock_text("12:40"))
+    changed = (tens[0], 0, 40, 8)
+    assert zone.image.crop(changed).tobytes() == \
+        expected.crop(changed).tobytes()
+
+
+def test_short_readings_play_in_the_right_zone_at_second_10():
+    display, _, clock = make(THURSDAY.replace(second=9, microsecond=500_000),
+                             [SHORT, LONG])
+    played = set()
+
+    def watch():
+        assert display._takeover is None
+        message = display.animator.zone(INFO).message
+        if message is not None:
+            played.add((message.text, message.effect_in, message.effect_out))
+
+    run(display, clock, 4, watch)
+    assert (SHORT, "wipe_cursor_down", "wipe_cursor_down") in played
+    assert LONG not in {text for text, _, _ in played}
+    # afterwards the date instead of the weekday
+    assert display.animator.zone(INFO).image.tobytes() == \
+        info_text(display, "31.12").tobytes()
+
+
+def test_long_readings_scroll_over_the_whole_display_at_second_40():
+    display, device, clock = make(
+        THURSDAY.replace(second=39, microsecond=500_000), [SHORT, LONG])
+    run(display, clock, lambda: display._takeover is not None)
+    assert display._takeover.zone(0).message.text == LONG
+    before = device.images[-1]
+
+    run(display, clock, lambda: display._takeover is None)
+    assert device.images[-2].getbbox() is None       # the text has left
+    # clock and date come back behind one cursor row over both zones
+    sweep = device.images[-1]
+    assert lit(sweep.crop((0, 7, 64, 8))) == 64
+    assert sweep.crop((0, 0, 64, 7)).getbbox() is None
+    assert {z.message.effect_in for z in display.animator.zones} == {
+        "wipe_cursor_up"}
+
+    run(display, clock, clock.now + 0.45)
+    shown = device.images[-1]
+    assert shown.crop((40, 0, 64, 8)).tobytes() == \
+        info_text(display, "31.12").tobytes()
+    for cell in cells_of(display):
+        assert shown.crop(cell).tobytes() == before.crop(cell).tobytes()
+
+
+def test_second_40_plays_short_readings_when_no_long_one_is_cached():
+    display, _, clock = make(THURSDAY.replace(second=39, microsecond=500_000),
+                             [SHORT])
+    run(display, clock, 1)
+    assert display._takeover is None
+    assert display.animator.zone(INFO).message.text == SHORT
+
+
+def test_weekday_is_inverted_on_weekends_but_the_date_is_not():
+    display, device, clock = make(SATURDAY.replace(second=20))
+    display.tick()
+    shown = device.images[-1].crop((40, 0, 64, 8))
+    assert lit(ImageChops.logical_xor(
+        shown, info_text(display, "SA"))) == 24 * 8
+
+    run(display, clock, 21)          # the empty replay at :40 toggles
+    assert device.images[-1].crop((40, 0, 64, 8)).tobytes() == \
+        info_text(display, "02.01").tobytes()
