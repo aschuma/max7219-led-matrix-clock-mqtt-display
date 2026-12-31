@@ -125,12 +125,12 @@ def test_short_readings_replace_the_clock_at_second_10():
     assert rows(device.images[-1], 1, 8) == rows(before, 1, 8)
 
     run(display, clock, lambda: display._takeover is None)
-    # and one from the last reading back to clock and date, bottom row first
+    # and one from the last reading back to clock and date, the same way
     reading = display._text_font.render("45%")
-    assert lit(device.images[-1].crop((0, 7, 64, 8))) == 64
-    assert rows(device.images[-1], 0, 7) == rows(reading, 0, 7)
+    assert lit(device.images[-1].crop((0, 0, 64, 1))) == 64
+    assert rows(device.images[-1], 1, 8) == rows(reading, 1, 8)
     assert {z.message.effect_in for z in display.animator.zones} == {
-        "wipe_cursor_up"}
+        "wipe_cursor_down"}
     run(display, clock, clock.now + 0.45)
     assert device.images[-1].crop((40, 0, 64, 8)).tobytes() == \
         info_text(display, "31 DEZ").tobytes()
@@ -159,8 +159,8 @@ def test_long_readings_scroll_through_the_emptied_display_at_second_40():
 
     run(display, clock, lambda: display._takeover is None)
     assert device.images[-2].getbbox() is None       # the text has left
-    assert lit(device.images[-1].crop((0, 7, 64, 8))) == 64
-    assert device.images[-1].crop((0, 0, 64, 7)).getbbox() is None
+    assert lit(device.images[-1].crop((0, 0, 64, 1))) == 64
+    assert device.images[-1].crop((0, 1, 64, 8)).getbbox() is None
 
 
 def test_second_40_plays_short_readings_when_no_long_one_is_cached():
@@ -214,7 +214,7 @@ def test_sweep_back_to_the_inverted_weekday_starts_from_the_reading():
     run(display, clock, lambda: display._takeover is None)
     assert display.animator.get_invert(INFO)
     reading = display._text_font.render(SHORT)
-    assert rows(device.images[-1], 0, 7) == rows(reading, 0, 7)
+    assert rows(device.images[-1], 1, 8) == rows(reading, 1, 8)
 
 
 def test_clock_position_in_its_zone():

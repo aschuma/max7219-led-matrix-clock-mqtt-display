@@ -14,12 +14,12 @@ Replays: twice a minute the cached MQTT readings are shown on the whole
 display, sorted by weight. A reading is short if it fits the display,
 otherwise long.
 - At second 10 the short readings: a cursor wipes from top to bottom
-  from the clock to the first reading and from each reading to the next;
-  from the last one a cursor wipes back to the clock from bottom to top.
-- At second 40 the long readings: a cursor wipes the display empty from
-  top to bottom, each reading scrolls through from right to left, and a
-  cursor brings the clock back from bottom to top. Without long readings
-  the short ones are shown instead.
+  from the clock to the first reading, from each reading to the next and
+  from the last one back to the clock.
+- At second 40 the long readings: a cursor wipes the display empty, each
+  reading scrolls through from right to left, and a cursor brings the
+  clock back. Without long readings the short ones are shown instead.
+The cursor is the same effect everywhere (CURSOR).
 
 Run:  python __init__.py                   (on the display)
       python __init__.py --gif clock.gif   (without hardware or MQTT)
@@ -63,8 +63,10 @@ REPLAY_INTERVAL = 30         # seconds between replays
 SHORT_SECOND = 10            # short readings at :10, long ones at :40
 SHORT_PAUSE = 1.5            # seconds a short reading stays
 
-CURSOR_NEXT = "wipe_cursor_down"     # to a short reading, or to empty
-CURSOR_RETURN = "wipe_cursor_up"     # back to clock and weekday or date
+# The one effect of every change on the whole display: from the clock to
+# a short reading or to empty, from reading to reading and back to the
+# clock. Any ledfx effect name, e.g. "wipe_cursor_up" or "wipe_cursor".
+CURSOR = "wipe_cursor_down"
 DIGIT_WIPE = "digit_wipe"            # registered by ClockDisplay
 SCROLL_DELAY = 0.022         # seconds per step of each effect
 CURSOR_DELAY = 0.04
@@ -160,9 +162,9 @@ class ClockText:
 
     def reappear(self, on_done):
         """The clock was off the display: the message that brings it back
-        behind a cursor."""
+        with the CURSOR effect."""
         self._digits = None
-        return self._message(CURSOR_RETURN, on_done)
+        return self._message(CURSOR, on_done)
 
     def __call__(self):
         return self._message("print")
@@ -249,13 +251,13 @@ class ClockDisplay:
         if long_slot and long:
             # empty the display, then each text scrolls in and out again
             self._start_takeover(
-                [Message("", CURSOR_NEXT, pause=0, delay=CURSOR_DELAY)]
+                [Message("", CURSOR, pause=0, delay=CURSOR_DELAY)]
                 + [Message(text, "scroll_left", "scroll_left", pause=0,
                            delay=SCROLL_DELAY, overflow="scroll")
                    for text in long])
         elif short:
             self._start_takeover(
-                [Message(text, CURSOR_NEXT, pause=SHORT_PAUSE,
+                [Message(text, CURSOR, pause=SHORT_PAUSE,
                          delay=CURSOR_DELAY) for text in short])
         else:
             self._replaying = False
@@ -291,7 +293,7 @@ class ClockDisplay:
         self._enqueue(self.clock_text.reappear(self._clock_is_back), CLOCK)
         self._replaying = False
         self._show_date = not self._show_date
-        self._rest(CURSOR_RETURN)
+        self._rest(CURSOR)
 
     def _clock_is_back(self, _message):
         self.colon.enabled = True

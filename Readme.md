@@ -111,10 +111,12 @@ python __init__.py --gif clock.gif   # without hardware or MQTT, with sample rea
 
 - **Clock** (left five modules): luma's CP437 font with every digit in a cell of the same width, a thin colon that is shown and dark for a second each, a leading zero stays dark but keeps its place. On a new minute a `wipe` from left to right redraws only the digits that changed.
 - **Right three modules**: the weekday (`MO` … `SO`, inverted on Saturday and Sunday) or the date (`31 DEZ`) in the tiny font. They change places only while readings cover the display, so the change itself is never seen; without readings the weekday stays.
-- **Second 10**: the short readings (those that fit the 64 px display in sysfont) are shown on the whole display for 1.5 s each. A cursor wipes from top to bottom (`wipe_cursor_down`) from the clock to the first reading and from each reading to the next; from the last one a cursor wipes back to the clock from bottom to top (`wipe_cursor_up`).
-- **Second 40**: the long readings (those wider than the display). A cursor wipes the display empty from top to bottom, each reading scrolls through completely from right to left, and a cursor brings the clock back from bottom to top. Without long readings the short ones are shown instead, as at second 10.
+- **Second 10**: the short readings (those that fit the 64 px display in sysfont) are shown on the whole display for 1.5 s each. A cursor wipes from top to bottom (`wipe_cursor_down`) from the clock to the first reading, from each reading to the next and from the last one back to the clock.
+- **Second 40**: the long readings (those wider than the display). A cursor wipes the display empty, each reading scrolls through completely from right to left, and a cursor brings the clock back. Without long readings the short ones are shown instead, as at second 10.
 
 Readings are only shown in these replays, not when they arrive. They are sorted by `weight` and expire after three minutes.
+
+All these cursor wipes are one effect, `CURSOR` in `__init__.py`; set it to another [effect name](#-text-effects-ledfx), e.g. `wipe_cursor_up`, to change them all.
 
 ### Earlier display: `clock_display.py`
 
