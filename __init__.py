@@ -1,13 +1,354 @@
 #!/usr/bin/env python
-from luma.core.interface.serial import noop, spi
-from luma.led_matrix.device import max7219
+"""Clock and MQTT readings on a 64x8 MAX7219 display, drawn with ledfx.
 
-from display_runtime import DisplayLoop
-from messageprovider import MessageProvider
+Layout: two zones.
+- Modules 0-4: the clock in luma's CP437 font. The colon
+  blinks (an overlay, the text only changes once a minute), a leading
+  zero is dark but keeps its place, and on a new minute only the digits
+  that changed are redrawn, with blinds.
+- Modules 5-7: the weekday (MO ... SO, inverted on Saturday and Sunday) or
+  the date (31 DEZ) in the tiny font. They change places only while
+  readings cover the display, so the change itself is never seen.
+
+Replays: twice a minute the cached MQTT readings are shown on the whole
+display, sorted by weight. A reading is short if it fits the display,
+otherwise long.
+- At second 10 the short readings: a cursor wipes from top to bottom
+  from the clock to the first reading and from each reading to the next;
+  from the last one a cursor wipes back to the clock from bottom to top.
+- At second 40 the long readings: a cursor wipes the display empty from
+  top to bottom, each reading scrolls through from right to left, and a
+  cursor brings the clock back from bottom to top. Without long readings
+  the short ones are shown instead.
+
+Run:  python __init__.py                   (on the display)
+      python __init__.py --gif clock.gif   (without hardware or MQTT)
+"""
+import argparse
+import time
+from datetime import datetime, timedelta
+
+from luma.core.legacy.font import proportional
+
+from ledfx import Animator, Blink, Message
+from ledfx.effects import (EFFECT_INFO, EFFECTS, EffectInfo, Step, blend,
+                           blinds, mask_from)
+from ledfx.fonts import BITMAP_FONTS
+from ledfx.recording import FakeClock, RecordingDevice, save_gif
+from ledfx.render import LEFT, PHANTOM, TextRenderer
+
+ZONES = [(0, 4), (5, 7)]     # clock: 40 px, weekday, date, readings: 24 px
+CLOCK, INFO = 0, 1
+CLOCK_FONT, TEXT_FONT, REST_FONT = "cp437", "sysfont", "tiny"
+# The font's digits are 6 or 7 columns wide. In the clock each one sits
+# at the right of a cell of 7 columns, so the digits never move, and the
+# colon gets a blank column in front, as most digits bring one behind it.
+# The first digit is only ever 1 or 2 (or dark), which need 6 columns.
+DIGIT_WIDTH, COLON_WIDTH, TENS_WIDTH = 7, 3, 6
+# Two dark columns in front of the clock are its left margin (the clock is
+# aligned left; 4 columns stay free behind it). Dark, not blank: blank
+# columns at the edge of a text do not count.
+EDGE = PHANTOM + "|"
+
+WEEKDAYS = ("MO", "DI", "MI", "DO", "FR", "SA", "SO")
+MONTHS = ("JAN", "FEB", "MÄR", "APR", "MAI", "JUN",
+          "JUL", "AUG", "SEP", "OKT", "NOV", "DEZ")
+# The tiny font has no umlauts: its "A" plus two dots on the top row
+TINY_A_UMLAUT = [3, 0x3d, 0x0a, 0x3d]
+
+REPLAY_INTERVAL = 30         # seconds between replays
+SHORT_SECOND = 10            # short readings at :10, long ones at :40
+SHORT_PAUSE = 1.5            # seconds a short reading stays
+
+CURSOR_NEXT = "wipe_cursor_down"     # to a short reading, or to empty
+CURSOR_RETURN = "wipe_cursor_up"     # back to clock and weekday or date
+DIGIT_BLINDS = "digit_blinds"        # registered by ClockDisplay
+SCROLL_DELAY = 0.022         # seconds per step of each effect
+CURSOR_DELAY = 0.04
+BLINDS_DELAY = 0.015
 
 
-def main():
+def clock_glyphs():
+    """Custom characters of the clock zone: digits and colon of the clock
+    font in cells of a fixed width, the first digit of the hours as "H0",
+    "H1" and "H2", and the dark column of EDGE."""
+    font = proportional(BITMAP_FONTS[CLOCK_FONT])
+
+    def cell(char, width):
+        columns = font[ord(char)][:-1]       # luma adds a blank column
+        return [width] + [0] * (width - len(columns)) + columns
+
+    glyphs = {digit: cell(digit, DIGIT_WIDTH) for digit in "0123456789"}
+    glyphs.update({"H" + digit: cell(digit, TENS_WIDTH) for digit in "12"})
+    glyphs["H0"] = [TENS_WIDTH] + [0] * TENS_WIDTH       # only shown dark
+    glyphs[":"] = cell(":", COLON_WIDTH)
+    glyphs["|"] = [1, 0x7f]          # only lit columns hold a dark place
+    return glyphs
+
+
+CLOCK_SAMPLE = (("H2", TENS_WIDTH), ("8", DIGIT_WIDTH), (":", COLON_WIDTH),
+                ("8", DIGIT_WIDTH), ("8", DIGIT_WIDTH))
+
+
+def clock_text(digits):
+    """`digits` ("HH:MM") as text for the clock zone: a leading zero is
+    dark but keeps its width."""
+    dark = PHANTOM if digits[0] == "0" else ""
+    return EDGE + dark + "H" + digits
+
+
+def clock_cells(renderer):
+    """Columns (first, end) of the four digits and the colon (in the
+    middle) of the clock, aligned left."""
+    text, cells = EDGE, []
+    for piece, width in CLOCK_SAMPLE:
+        text += piece
+        end = renderer.layout(text, LEFT).width
+        cells.append((end - width, end))
+    return cells
+
+
+def digit_blinds(cells):
+    """ledfx's blinds, played only on the `cells` that differ between the
+    old and the new image."""
+    def effect(d, old, new, delay):
+        rects = [(a, 0, b, d.H) for a, b in cells]
+        mask = mask_from(d, [
+            r for r in rects
+            if old.crop(r).tobytes() != new.crop(r).tobytes()])
+        for step in blinds(d, old, new, delay):
+            yield Step(blend(old, step.image, mask), step.delay)
+    return effect
+
+
+def register_effect(name, effect):
+    """Make `effect` usable by name in messages (never picked by
+    "random")."""
+    EFFECT_INFO[name] = EffectInfo(name, effect, effect, "blinds",
+                                   in_random=False)
+    EFFECTS[name] = effect
+
+
+class ClockText:
+    """Text source of the clock zone: a new text every minute."""
+
+    def __init__(self, now):
+        self.now = now
+        self._digits = None
+        self._asked = now()
+
+    def next_delay(self):
+        """Seconds until the next minute, counted from the time the text
+        was last made for: asked just before a new minute, the text is
+        still the old one, and a later time here would skip the change."""
+        t = self._asked
+        return 60 - t.second - t.microsecond / 1_000_000
+
+    def reappear(self, on_done):
+        """The clock was off the display: the message that brings it back
+        behind a cursor."""
+        self._digits = None
+        return self._message(CURSOR_RETURN, on_done)
+
+    def __call__(self):
+        return self._message("print")
+
+    def _message(self, entry, on_done=None):
+        self._asked = self.now()
+        digits = self._asked.strftime("%H:%M")
+        if digits == self._digits:
+            return None
+        effect, delay = entry, CURSOR_DELAY
+        if self._digits is not None:
+            effect, delay = DIGIT_BLINDS, BLINDS_DELAY
+        self._digits = digits
+        return Message(clock_text(digits), effect, pause=0, delay=delay,
+                       on_done=on_done)
+
+
+class ClockDisplay:
+    def __init__(self, device, provider, *, clock=time.monotonic,
+                 now=datetime.now):
+        self.device = device
+        self.provider = provider
+        self.clock = clock
+        self.now = now
+        self.animator = Animator(device, zones=ZONES, contrast=0, speed=1.0,
+                                 max_queue=None, clock=clock)
+        self.animator.set_font(CLOCK, CLOCK_FONT)
+        self.animator.add_chars(clock_glyphs(), z=CLOCK)
+        self.animator.set_alignment(CLOCK, LEFT)
+        self.animator.set_font(INFO, REST_FONT)
+        self.animator.add_char("Ä", TINY_A_UMLAUT, z=INFO)
+        self.animator.set_alignment(INFO, LEFT)
+        self._text_font = TextRenderer(device.width, device.height,
+                                       font_name=TEXT_FONT)
+        clock_zone = self.animator.zone(CLOCK)
+        *hours, colon, tens, units = clock_cells(clock_zone.renderer)
+        register_effect(DIGIT_BLINDS, digit_blinds([*hours, tens, units]))
+        self.clock_text = ClockText(now)
+        self.animator.set_source(CLOCK, self.clock_text)
+        self.colon = Blink([(colon[0], 0, colon[1], device.height)], now)
+        self.animator.set_overlay(CLOCK, self.colon)
+
+        self._takeover = None        # Animator of a running replay
+        self._replaying = False
+        self._show_date = False
+        self._rest("print")
+        wall = now()
+        self._next_replay = (clock() + REPLAY_INTERVAL
+                             - (wall.second - SHORT_SECOND) % REPLAY_INTERVAL
+                             - wall.microsecond / 1_000_000)
+
+    # ----------------------------------------------------- right zone ---
+    def _enqueue(self, message, zone=INFO):
+        # Not post(): from a callback inside tick(), the message then
+        # starts in the same tick, before the blank zone is shown.
+        message.validate()
+        self.animator.zone(zone).enqueue(message)
+
+    def _set_invert(self, invert):
+        """Invert the right zone from now on, without changing what it
+        shows at this moment."""
+        zone = self.animator.zone(INFO)
+        if invert != zone.look.invert:
+            zone.image = zone.image.point(lambda p: 0 if p else 255)
+            self.animator.set_invert(INFO, invert)
+
+    def _rest(self, effect):
+        """Show the weekday or the date."""
+        t = self.now()
+        weekday = not self._show_date
+        text = WEEKDAYS[t.weekday()] if weekday \
+            else f"{t.day} {MONTHS[t.month - 1]}"
+        self._set_invert(weekday and t.weekday() >= 5)
+        self._enqueue(Message(text, effect, pause=0, delay=CURSOR_DELAY))
+
+    # -------------------------------------------------------- replays ---
+    def _start_replay(self, long_slot):
+        short, long = [], []
+        for text in self.provider.messages():
+            fits = self._text_font.layout(text).fits
+            (short if fits else long).append(text)
+        self._replaying = True
+        if long_slot and long:
+            # empty the display, then each text scrolls in and out again
+            self._start_takeover(
+                [Message("", CURSOR_NEXT, pause=0, delay=CURSOR_DELAY)]
+                + [Message(text, "scroll_left", "scroll_left", pause=0,
+                           delay=SCROLL_DELAY, overflow="scroll")
+                   for text in long])
+        elif short:
+            self._start_takeover(
+                [Message(text, CURSOR_NEXT, pause=SHORT_PAUSE,
+                         delay=CURSOR_DELAY) for text in short])
+        else:
+            self._replaying = False
+            self._rest("print")              # the same text, or a new day
+
+    def _start_takeover(self, messages):
+        """Play `messages` on the whole display, starting from what both
+        zones show now. Zones cannot overlap, so a second animator with
+        one zone takes over until it is done."""
+        now = self.clock()
+        for zone in self.animator.zones:     # finish a running print or
+            while not zone.done:             # blinds: the zones stand
+                zone.advance(now)            # still during the takeover
+        takeover = Animator(self.device, self._text_font, contrast=0,
+                            speed=1.0, max_queue=None, clock=self.clock,
+                            image=self.animator.frame(), set_contrast=False)
+        for message in messages:
+            takeover.post(message)
+        self._takeover = takeover
+
+    def _end_takeover(self):
+        """Back to the zones: from what the takeover shows last, a cursor
+        wipes to the clock and to the weekday or date, whichever was not
+        there before."""
+        last = self._takeover.frame()
+        self._takeover = None
+        self.animator.set_invert(INFO, False)
+        for zone in self.animator.zones:
+            zone.image = last.crop((zone.x0, 0, zone.x0 + zone.W, zone.H))
+        # the colon rests while the wipe replaces what is in its place
+        self.colon.enabled = False
+        # enqueued, not left to the source, so both zones start together
+        self._enqueue(self.clock_text.reappear(self._clock_is_back), CLOCK)
+        self._replaying = False
+        self._show_date = not self._show_date
+        self._rest(CURSOR_RETURN)
+
+    def _clock_is_back(self, _message):
+        self.colon.enabled = True
+        self.animator.zone(CLOCK).dirty = True
+
+    # ----------------------------------------------------------- loop ---
+    def tick(self):
+        now = self.clock()
+        if now >= self._next_replay:
+            missed = (now - self._next_replay) // REPLAY_INTERVAL
+            self._next_replay += (missed + 1) * REPLAY_INTERVAL
+            long_slot = ((self.now().second - SHORT_SECOND) % 60
+                         >= REPLAY_INTERVAL)
+            if not self._replaying:          # never cut a replay short
+                self._start_replay(long_slot)
+        if self._takeover is not None:
+            if not self._takeover.tick():
+                return
+            self._end_takeover()
+        self.animator.tick()
+
+    def _active(self):
+        return self.animator if self._takeover is None else self._takeover
+
+    def next_deadline(self):
+        """When tick() next has something to do."""
+        deadline = self._active().next_deadline()
+        if deadline is None:
+            return self._next_replay
+        return min(deadline, self._next_replay)
+
+    def run(self):
+        try:
+            self.provider.loop_start()
+            while True:
+                self.tick()
+                self._active().wait_for_work(
+                    max_wait=max(0, self._next_replay - self.clock()))
+        finally:
+            self.provider.loop_stop()
+
+
+class DemoReadings:
+    """Stands in for the MQTT readings when recording a GIF."""
+
+    def messages(self):
+        return ["21°", "45%", "Wohnzimmer 21.5°C", "Luftdruck 1013hPa"]
+
+
+def record(path, seconds):
+    """Write `seconds` of the display as a GIF, starting 5 seconds before
+    a full minute."""
+    clock = FakeClock()
+    device = RecordingDevice(64, 8, clock=clock)
+    start = datetime.now().replace(second=55, microsecond=0)
+    display = ClockDisplay(
+        device, DemoReadings(), clock=clock,
+        now=lambda: start + timedelta(seconds=clock.now))
+    while clock.now < seconds:
+        display.tick()
+        clock.sleep(max(0.001, min(display.next_deadline(), seconds)
+                        - clock.now))
+    save_gif(device.frames, path)
+    print(f"written: {path} ({len(device.frames)} frames)")
+
+
+def run_on_hardware():
+    from luma.core.interface.serial import noop, spi
+    from luma.led_matrix.device import max7219
+
     import config
+    from messageprovider import MessageProvider
 
     device = max7219(
         spi(port=0, device=0, gpio=noop()),
@@ -16,9 +357,25 @@ def main():
         blocks_arranged_in_reverse_order=False,
     )
     try:
-        DisplayLoop(device, MessageProvider(config)).run()
+        ClockDisplay(device, MessageProvider(config)).run()
     except KeyboardInterrupt:
         pass
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--gif", metavar="PATH",
+                        help="run without hardware and MQTT and write an "
+                             "animated GIF with sample readings")
+    parser.add_argument("--seconds", type=float, default=70,
+                        help="length of the GIF in seconds (default 70)")
+    args = parser.parse_args(argv)
+    if args.gif:
+        record(args.gif, args.seconds)
+    else:
+        run_on_hardware()
 
 
 if __name__ == "__main__":

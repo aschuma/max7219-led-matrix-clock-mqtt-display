@@ -1,14 +1,29 @@
+import importlib.util
 from datetime import datetime, timedelta
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 from PIL import ImageChops
 
-import clock_display
-from clock_display import CLOCK, INFO, ClockDisplay, clock_cells, clock_text
 from ledfx.effects import EFFECT_INFO, EFFECTS
 from ledfx.recording import FakeClock, RecordingDevice
 from ledfx.render import LEFT, TextRenderer
+
+
+def load_main():
+    """The program in the repo root; pytest.ini keeps pytest itself from
+    importing that __init__.py as a package."""
+    path = Path(__file__).resolve().parents[1] / "__init__.py"
+    spec = importlib.util.spec_from_file_location("main_display", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+main = load_main()
+CLOCK, INFO, ClockDisplay = main.CLOCK, main.INFO, main.ClockDisplay
+clock_cells, clock_text = main.clock_cells, main.clock_text
 
 THURSDAY = datetime(2026, 12, 31, 12, 0, 0)
 SATURDAY = datetime(2027, 1, 2, 12, 0, 0)
@@ -18,8 +33,8 @@ SHORT, LONG = "Temp 22.5°C", "Kitchen temperature 21.5°C"
 @pytest.fixture(autouse=True)
 def unregister_digit_blinds():
     yield
-    EFFECT_INFO.pop(clock_display.DIGIT_BLINDS, None)
-    EFFECTS.pop(clock_display.DIGIT_BLINDS, None)
+    EFFECT_INFO.pop(main.DIGIT_BLINDS, None)
+    EFFECTS.pop(main.DIGIT_BLINDS, None)
 
 
 def make(start, messages=()):
@@ -51,7 +66,7 @@ def info_text(display, text):
 def cells_of(display, colon=False):
     """Rectangles of the four digits, or of the colon."""
     zone = display.animator.zone(CLOCK)
-    cells = [(a, 0, b, 8) for a, b in clock_cells(zone.renderer, zone.align)]
+    cells = [(a, 0, b, 8) for a, b in clock_cells(zone.renderer)]
     return cells[2] if colon else cells[:2] + cells[3:]
 
 
@@ -80,10 +95,10 @@ def test_new_minute_plays_blinds_on_the_changed_digits_only():
     for image in device.images:
         assert image.crop(kept).tobytes() == first.crop(kept).tobytes()
     for cell in (tens, units):
-        assert any(lit(image.crop(cell)) == 5 * 8
+        assert any(lit(image.crop(cell)) == 7 * 8
                    for image in device.images)        # blinds closed
     zone = display.animator.zone(CLOCK)
-    expected = zone.renderer.render(clock_text("12:40"))
+    expected = zone.renderer.render(clock_text("12:40"), LEFT)
     changed = (tens[0], 0, 40, 8)
     assert zone.image.crop(changed).tobytes() == \
         expected.crop(changed).tobytes()
@@ -200,11 +215,11 @@ def test_sweep_back_to_the_inverted_weekday_starts_from_the_reading():
     assert rows(device.images[-1], 0, 7) == rows(reading, 0, 7)
 
 
-def test_clock_is_centred_in_its_zone():
+def test_clock_position_in_its_zone():
     display, _, _ = make(THURSDAY.replace(hour=20, second=20))
     display.tick()
     left, _, right, _ = display.animator.zone(CLOCK).image.getbbox()
-    assert (left, 40 - right) == (7, 8)
+    assert (left, 40 - right) == (2, 4)
 
 
 def test_colon_blinks_while_the_clock_text_stays():
@@ -223,7 +238,7 @@ def test_new_minute_is_not_missed_when_asked_just_before_it():
     times = iter([THURSDAY,
                   THURSDAY.replace(second=30),
                   THURSDAY.replace(second=59, microsecond=999_990)])
-    source = clock_display.ClockText(lambda: next(times))
+    source = main.ClockText(lambda: next(times))
     assert source() is not None
     assert source() is None
     assert source.next_delay() < 0.001       # not a minute later

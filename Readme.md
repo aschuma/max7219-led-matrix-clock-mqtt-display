@@ -15,9 +15,9 @@ Click on the image below to watch a demo video:
 
 ## ✨ Features
 
-- Keeps the clock visible alongside a separate MQTT message zone
-- Queues live MQTT readings and scrolls over-wide text through the message zone
-- Recaps the current date and cached readings twice per minute
+- Clock with a blinking colon; on a new minute only the changed digits are redrawn
+- Weekday or date beside the clock
+- Shows the cached MQTT readings twice per minute: short ones behind a cursor, over-wide ones scrolling
 - Automatic event processing with standardized message structure
 
 ## 🔧 Hardware Requirements
@@ -101,29 +101,26 @@ Submit MQTT events using `display/` as the base path. The payload should be form
 | `value` | The value to display |
 | `unit` | Unit of the displayed value |
 | `timestamp` | ISO timestamp (for debugging purposes) |
-| `effect_in`, `effect_out` | Optional [effect names](#-text-effects-ledfx); defaults to `scroll_left`. Over-wide text scrolls in regardless of `effect_in`. |
 
-The service keeps the clock visible on the left five modules and queues MQTT
-readings on the right three. New readings play after the current message and
-before the next item in the periodic date and sensor recap. The recap sorts
-cached readings by `weight` and expires them after three minutes; a recap
-that is still playing is finished before the next one starts.
-
-### Alternative display: `clock_display.py`
-
-`clock_display.py` is a second program for the same display and the same MQTT readings, with a different look. Start it instead of `__init__.py`:
+### What the display shows
 
 ```bash
-python clock_display.py                   # on the display
-python clock_display.py --gif clock.gif   # without hardware or MQTT, with sample readings
+python __init__.py                   # on the display
+python __init__.py --gif clock.gif   # without hardware or MQTT, with sample readings
 ```
 
-- **Clock** (centred in the left five modules): 7-segment font, blinking colon, a leading zero stays dark but keeps its place. On a new minute only the digits that changed are redrawn, with `blinds`.
+- **Clock** (left five modules): luma's CP437 font with every digit in a cell of the same width, blinking colon, a leading zero stays dark but keeps its place. On a new minute only the digits that changed are redrawn, with `blinds`.
 - **Right three modules**: the weekday (`MO` … `SO`, inverted on Saturday and Sunday) or the date (`31 DEZ`) in the tiny font. They change places only while readings cover the display, so the change itself is never seen; without readings the weekday stays.
 - **Second 10**: the short readings (those that fit the 64 px display in sysfont) are shown on the whole display for 1.5 s each. A cursor wipes from top to bottom (`wipe_cursor_down`) from the clock to the first reading and from each reading to the next; from the last one a cursor wipes back to the clock from bottom to top (`wipe_cursor_up`).
 - **Second 40**: the long readings (those wider than the display). A cursor wipes the display empty from top to bottom, each reading scrolls through completely from right to left, and a cursor brings the clock back from bottom to top. Without long readings the short ones are shown instead, as at second 10.
 
-Readings are only shown in these replays, not when they arrive. They are sorted by `weight` and expire after three minutes. `effect_in` and `effect_out` in the payload are ignored.
+Readings are only shown in these replays, not when they arrive. They are sorted by `weight` and expire after three minutes.
+
+### Earlier display: `clock_display.py`
+
+`python clock_display.py` starts the earlier program (`display_runtime.py`) instead. It keeps the clock visible on the left five modules and queues MQTT readings on the right three. New readings play after the current message and before the next item in the periodic date and sensor recap. The recap sorts cached readings by `weight` and expires them after three minutes; a recap that is still playing is finished before the next one starts.
+
+Only this program reads two more payload fields: `effect_in` and `effect_out`, optional [effect names](#-text-effects-ledfx) that default to `scroll_left`. Over-wide text scrolls in regardless of `effect_in`.
 
 ## ✨ Text Effects (`ledfx`)
 
