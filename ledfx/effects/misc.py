@@ -98,8 +98,19 @@ def dither_mask(d: Canvas, level: int) -> Img:
     return m
 
 
+FADE_STEPS = 16     # brightness steps each way, whatever the base level
+
+
+def _level(d: Canvas, k: int) -> int:
+    """Step k of FADE_STEPS towards the canvas's base brightness. Read at
+    every step, so a new base level (set_intensity) is picked up."""
+    return (d.contrast * k + FADE_STEPS // 2) // FADE_STEPS
+
+
 def fade(d: Canvas, old: Img, new: Img, delay: float) -> Steps:
-    """Parola's PA_FADE: fade out via brightness, swap images, fade in.
+    """Parola's PA_FADE: fade out via brightness, swap images, fade in,
+    in FADE_STEPS steps each way (so it takes equally long at every
+    base brightness).
 
     The device brightness applies to the whole display, so a canvas that
     is only part of it (a zone) fades by dithering instead: fewer and
@@ -112,12 +123,11 @@ def fade(d: Canvas, old: Img, new: Img, delay: float) -> Steps:
             yield Step(ImageChops.logical_and(new, dither_mask(d, level)),
                        delay * 2)
         return
-    top = d.contrast
-    for c in range(top, -1, -1):
-        yield Step(contrast=c, delay=delay * 2)
+    for k in range(FADE_STEPS, -1, -1):
+        yield Step(contrast=_level(d, k), delay=delay * 2)
     yield Step(new)
-    for c in range(0, top + 1):
-        yield Step(contrast=c, delay=delay * 2)
+    for k in range(0, FADE_STEPS + 1):
+        yield Step(contrast=_level(d, k), delay=delay * 2)
 
 
 def checker(d: Canvas, old: Img, new: Img, delay: float) -> Steps:

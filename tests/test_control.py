@@ -182,6 +182,43 @@ def test_set_intensity_is_new_base_for_fade():
         anim.set_intensity(300)
 
 
+def test_fade_takes_equally_long_at_every_intensity():
+    durations = []
+    for level in (1, 16, 255):
+        anim, dev, clock = make()
+        anim.set_intensity(level)
+        anim.post(Message("Hi", "fade", pause=0))
+        anim.run_until_done()
+        durations.append(clock.now)
+        assert dev.level == level
+    assert durations[0] == pytest.approx(durations[1]) == \
+        pytest.approx(durations[2])
+
+
+def test_reset_during_fade_restores_the_brightness():
+    anim, dev, clock = make()
+    anim.post(Message("Hi", "fade", pause=0))
+    for _ in range(12):
+        anim.tick()
+        clock.advance(0.06)
+    assert dev.level < 16                         # mid-fade
+    anim.reset()
+    assert anim.next_deadline() == clock.now
+    anim.tick()
+    assert dev.level == 16
+
+
+def test_set_intensity_during_fade_is_kept():
+    anim, dev, clock = make()
+    anim.post(Message("Hi", "fade", pause=0))
+    for _ in range(5):
+        anim.tick()
+        clock.advance(0.06)
+    anim.set_intensity(100)
+    anim.run_until_done()
+    assert dev.level == 100
+
+
 def test_is_animation_advanced():
     anim, _, clock = make()
     anim.tick()

@@ -217,6 +217,8 @@ class Zone:
         self._item_ends_pass = False            # current item is the last
         self.suspended = False
         self.dirty = False           # image changed outside of a step
+        # brightness to set at the next tick (after a cut-short fade)
+        self.pending_contrast: Optional[int] = None
         self._suspended_at = 0.0
         self._steps: Optional[Steps] = None
         self._pacer = Pacer()        # used for planning only, never sleeps
@@ -340,10 +342,13 @@ class Zone:
 
     def reset(self) -> None:
         """Restart the current message from the beginning (blank zone,
-        then its entry effect)."""
+        then its entry effect). The brightness goes back to its base
+        level, in case a fade was running."""
         if self.message is not None:
             self.queue.appendleft(self.message)
             self._restart_ends_pass = self._item_ends_pass
+        if self._steps is not None and self.owns_contrast:
+            self.pending_contrast = self.contrast    # a fade may be cut
         self.message = None
         self.text = None
         self._steps = None
@@ -818,6 +823,8 @@ class Animator:
             if z.dirty:
                 changed = True
                 z.dirty = False
+            if z.pending_contrast is not None:
+                contrast, z.pending_contrast = z.pending_contrast, None
             due = z.due(now)
             if due is None or due > now + TICK_TOLERANCE:
                 continue
@@ -851,7 +858,9 @@ class Animator:
 
     def _next_deadline(self, *, include_sources: bool) -> Optional[float]:
         now = self._clock()
-        if not self._inbox.empty() or any(z.dirty for z in self.zones):
+        if not self._inbox.empty() or any(
+                z.dirty or z.pending_contrast is not None
+                for z in self.zones):
             return now
         dues = [d for d in (z.due(now) for z in self.zones) if d is not None]
         if include_sources:
