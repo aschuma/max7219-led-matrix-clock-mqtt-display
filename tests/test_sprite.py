@@ -1,4 +1,4 @@
-"""Phase 6: the sprite effect."""
+"""The sprite effect."""
 import os
 
 import pytest

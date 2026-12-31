@@ -1,4 +1,4 @@
-"""Phase 3: alignment, text extent, long text."""
+"""Alignment, text extent, long text."""
 import pytest
 from PIL import Image
 

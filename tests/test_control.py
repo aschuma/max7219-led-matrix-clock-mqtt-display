@@ -1,4 +1,4 @@
-"""Phase 9: speeds in/out, playlists, priority, callbacks, display
+"""Speeds in/out, playlists, priority, callbacks, display
 control, clock source."""
 from datetime import datetime, timedelta
 

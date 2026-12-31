@@ -1,4 +1,4 @@
-"""Phase 5: custom characters, character and scroll spacing, Parola fonts."""
+"""Custom characters, character and scroll spacing, Parola fonts."""
 import os
 
 import pytest

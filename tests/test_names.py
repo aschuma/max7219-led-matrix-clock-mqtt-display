@@ -1,4 +1,4 @@
-"""Phase 7: Parola names, the new dissolve and blinds, and old names."""
+"""Parola names, the new dissolve and blinds, and old names."""
 import logging
 
 import pytest
@@ -86,7 +86,7 @@ def test_current_names_do_not_warn(caplog):
 
 def test_old_python_names_still_importable():
     assert ledfx.push_left is ledfx.scroll_left
-    # since phase 8 these names mean Parola's effects
+    # these names mean Parola's effects now
     assert ledfx.slice_ is ledfx.EFFECTS["slice"]
     assert not hasattr(ledfx, "scan_horiz")      # scan effects removed
     with pytest.raises(KeyError):

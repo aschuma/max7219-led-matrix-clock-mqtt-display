@@ -33,7 +33,7 @@ class Canvas(Protocol):
     def blank(self) -> Img: ...
 
 
-# Old name from phase 0
+# Old name of Canvas
 Surface = Canvas
 
 

@@ -1,4 +1,4 @@
-"""Phase 4: flip and invert per zone."""
+"""Flip and invert per zone."""
 import random
 
 import pytest

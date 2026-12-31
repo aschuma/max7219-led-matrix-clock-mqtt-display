@@ -1,4 +1,4 @@
-"""Phase 8: the Parola effects with their own entry and exit."""
+"""The Parola effects with their own entry and exit."""
 import random
 
 import pytest

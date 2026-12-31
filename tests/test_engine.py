@@ -1,4 +1,4 @@
-"""Phase 1: the non-blocking engine (engine.Animator)."""
+"""The non-blocking engine (engine.Animator)."""
 import logging
 import random
 import threading
@@ -253,7 +253,7 @@ def test_fade_contrast_goes_to_device():
 
 # ------------------------------------------- blocking helpers use the engine
 def old_display_text(d, msg, enter, leave, pause):
-    """The pre-phase-1 implementation, for comparison."""
+    """The old blocking implementation, for comparison."""
     new = d.render(msg)
     run_effect(d, enter, d.blank(), new)
     d.hold(pause)

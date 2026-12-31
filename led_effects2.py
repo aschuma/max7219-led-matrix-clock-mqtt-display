@@ -16,7 +16,7 @@ from ledfx import *  # noqa: F401,F403  (keep offering the old API)
 from ledfx import Display as _Display
 from ledfx.demo import main as _demo_main
 
-# In ledfx, effect functions are generators (phase 1). The old API ran them
+# In ledfx, effect functions are generators. The old API ran them
 # at once, so the effect functions and EFFECTS here are blocking versions.
 import ledfx.effects as _fx  # noqa: E402
 

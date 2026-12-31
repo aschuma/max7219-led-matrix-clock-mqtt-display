@@ -19,8 +19,7 @@ Modules:
     sequences  scroll_text, display_text, display_sequence
     recording  FakeClock, RecordingDevice, save_gif (no hardware needed)
     demo       demo program (python3 -m ledfx.demo)
-
-Plan for the next steps: docs/parola-port-plan.md
+    examples   one example per feature (python3 -m ledfx.examples.hello)
 """
 from . import effects as _effects
 from .display import Display

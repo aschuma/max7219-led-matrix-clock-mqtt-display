@@ -13,8 +13,8 @@ from luma.core.device import dummy
 
 import ledfx
 
-# Effect names in the reference data -> current names (phase 7 renames).
-# "dissolve" and "blinds" now mean Parola's effects and have no reference.
+# Effect names in the reference data -> current names (renamed to
+# match Parola).
 RENAMED = {
     "slice": "mesh", "mesh": "checker", "dissolve": "random_dots",
     "blinds": "interlace", "push_left": "scroll_left",
@@ -23,12 +23,13 @@ RENAMED = {
     "push_right": "scroll_right", "push_up": "scroll_up",
     "push_down": "scroll_down",
 }
+# Effects the original led_effects.py did not have ("dissolve" and
+# "blinds" mean Parola's effects now), so there is no reference for them.
 NEW_WITHOUT_REFERENCE = {
-    "dissolve", "blinds",                          # phase 7
+    "dissolve", "blinds",
     "no_effect", "opening_cursor", "closing_cursor", "scroll_up_left",
     "scroll_up_right", "scroll_down_left", "scroll_down_right",
-    "grow_up", "grow_down", "slice",               # phase 8
-    "sprite",                                      # phase 6
+    "grow_up", "grow_down", "slice", "sprite",
 }
 
 GOLDEN = json.load(open(os.path.join(os.path.dirname(__file__), "data",

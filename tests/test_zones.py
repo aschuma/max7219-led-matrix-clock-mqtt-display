@@ -1,4 +1,4 @@
-"""Phase 2: zones (whole modules), per-zone settings, dithered fade."""
+"""Zones (whole modules), per-zone settings, dithered fade."""
 import random
 
 import pytest

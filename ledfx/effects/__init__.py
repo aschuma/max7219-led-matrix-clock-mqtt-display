@@ -5,9 +5,9 @@
 # Ported to Python and modified in 2026; see licenses/parola-notice.txt.
 """Effect registry and dispatch.
 
-Effect names follow Parola where an effect has a Parola counterpart
-(see docs/parola-port-plan.md, phase 7). Old names keep working through
-ALIASES; each one logs a warning the first time it is used.
+Effect names follow Parola where an effect has a Parola counterpart.
+Old names keep working through ALIASES; each one logs a warning the
+first time it is used.
 
 Effects are generators of `Step`s (see base.py). `run_effect` plays one
 on a Display and blocks; `engine.Animator` plays them without blocking.
@@ -200,7 +200,7 @@ BlockingEffect = Callable[..., None]
 
 def blocking(effect: Effect) -> BlockingEffect:
     """Wrap a generator effect into a function that plays it at once, like
-    the effect functions before phase 1: `blocking(wipe)(d, old, new)`."""
+    the old effect functions did: `blocking(wipe)(d, old, new)`."""
     name = next((name for name, registered in EFFECTS.items()
                  if registered is effect), None)
 
