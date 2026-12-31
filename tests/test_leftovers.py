@@ -178,3 +178,13 @@ def test_effect_speed_validation_and_aliases(restore_speed):
         set_effect_speed("nope", 1.0)
     set_effect_speed("push_left", 3.0)                 # old name allowed
     assert EFFECT_INFO["scroll_left"].speed == 3.0
+
+
+def test_clock_source_asked_just_before_a_change_asks_again_at_once():
+    times = iter([datetime(2026, 1, 1, 12, 0, 0, 100_000),    # colon lit
+                  datetime(2026, 1, 1, 12, 0, 0, 499_990),    # still lit
+                  datetime(2026, 1, 1, 12, 0, 0, 500_010)])
+    src = ClockSource("%H:%M", blink=":", now=lambda: next(times))
+    assert src() is not None
+    assert src() is None
+    assert src.next_delay() < 0.001          # not half a second later

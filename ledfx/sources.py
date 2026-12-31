@@ -54,12 +54,16 @@ class ClockSource:
         self.now = now
         self._text: Optional[str] = None
         self._minute: Optional[str] = None
+        self._asked: Optional[datetime] = None
 
     def next_delay(self) -> float:
         """Seconds until the text can change next: the next full second,
-        or half second with blinking."""
+        or half second with blinking. Counted from the time the text was
+        last made for: asked just before a change, the text is still the
+        old one, and a later time here would skip the change."""
         interval = 500_000 if self.blink else 1_000_000
-        return (interval - self.now().microsecond % interval) / 1_000_000
+        asked = self._asked or self.now()
+        return (interval - asked.microsecond % interval) / 1_000_000
 
     def refresh(self) -> None:
         """The zone has shown something else: give the text again, printed
@@ -67,7 +71,7 @@ class ClockSource:
         self._text = None
 
     def __call__(self) -> Optional[Message]:
-        t = self.now()
+        t = self._asked = self.now()
         text = t.strftime(self.fmt)
         if self.blink and t.microsecond >= 500_000:
             text = hidden(text, self.blink)

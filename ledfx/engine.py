@@ -40,6 +40,9 @@ How it works:
 - Each zone has its own font, speed and timing. `tick()` advances every
   zone whose next step is due by one step, then sends the whole display
   once (like Parola's update(OFF) ... update(ON)).
+- A zone can have an overlay (set_overlay, see overlays.py): drawn over
+  whatever the zone shows or animates, on its own schedule, e.g. a
+  blinking colon.
 - Per zone, the finished frame can be inverted, flipped upside down or
   mirrored (set_invert, set_zone_effect), with any effect.
 - The device brightness is shared by all zones, so `fade` changes it only
@@ -74,6 +77,7 @@ from .transform import ZoneLook
 
 if TYPE_CHECKING:
     from .display import Display
+    from .overlays import Overlay
 
 log = logging.getLogger("ledfx")
 
@@ -222,6 +226,8 @@ class Zone:
         self._restart_ends_pass: Optional[bool] = None
         self.playlist: Optional[Playlist] = None
         self.source: Optional[Source] = None
+        self.overlay: Optional["Overlay"] = None
+        self._overlay_due = 0.0
         self._source_due = 0.0
         self._source_message: Optional[Message] = None  # its last message
         self._source_stale = False   # the zone shows something else
@@ -758,6 +764,14 @@ class Animator:
             raise ValueError(f"zone {z} has no modules; call set_zone()")
         self.zone(z).set_source(source, self._clock())
 
+    def set_overlay(self, z: int, overlay: Optional["Overlay"]) -> None:
+        """Draw `overlay` over zone `z` from the next tick on, e.g. an
+        overlays.Blink. None removes it."""
+        zone = self.zone(z)
+        zone.overlay = overlay
+        zone._overlay_due = self._clock()
+        zone.dirty = True
+
     # ------------------------------------------------ display control ---
     def shutdown(self, flag: bool) -> None:
         """Parola's displayShutdown(): switch the display off (True, low
@@ -871,6 +885,9 @@ class Animator:
         contrast: Optional[int] = None
         for z in self.zones:
             z.poll_source(now)
+            if z.overlay is not None and now >= z._overlay_due:
+                z._overlay_due = now + z.overlay.advance()
+                changed = True
             if z.dirty:
                 changed = True
                 z.dirty = False
@@ -896,7 +913,8 @@ class Animator:
         img = Image.new("1", (self.W, self.H), 0)
         for z in self.zones:
             if z.assigned:
-                img.paste(z.look.apply(z.image), (z.x0, 0))
+                image = z.image if z.overlay is None else z.overlay(z.image)
+                img.paste(z.look.apply(image), (z.x0, 0))
         return img
 
     @property
@@ -904,7 +922,8 @@ class Animator:
         return self._inbox.empty() and all(z.done for z in self.zones)
 
     def next_deadline(self) -> Optional[float]:
-        """When tick() next has something to do, including idle sources."""
+        """When tick() next has something to do, including idle sources
+        and overlays."""
         return self._next_deadline(include_sources=True)
 
     def _next_deadline(self, *, include_sources: bool) -> Optional[float]:
@@ -917,6 +936,8 @@ class Animator:
         if include_sources:
             dues.extend(d for d in (z.source_due() for z in self.zones)
                         if d is not None)
+            dues.extend(z._overlay_due for z in self.zones
+                        if z.overlay is not None)
         return min(dues) if dues else None
 
     # ------------------------------------------------------- waiting ---

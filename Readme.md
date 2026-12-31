@@ -118,10 +118,10 @@ python clock_display.py                   # on the display
 python clock_display.py --gif clock.gif   # without hardware or MQTT, with sample readings
 ```
 
-- **Clock** (left five modules): 7-segment font, blinking colon, a leading zero stays dark but keeps its place. On a new minute only the digits that changed are redrawn, with `blinds`.
-- **Right three modules**: the weekday (`MO` … `SO`, inverted on Saturday and Sunday) or the date (`31 DEZ`) in the tiny font; they take turns after every replay.
-- **Second 10**: the short readings (those that fit the right zone in sysfont) are shown for 1.5 s each while the clock keeps running. A cursor (`wipe_cursor_down`) wipes from the weekday or date to the first reading, from each reading to the next, and from the last one back.
-- **Second 40**: the long readings (those that do not fit the right zone). A cursor wipes the whole display empty from top to bottom (`wipe_cursor_down`), each reading scrolls through completely from right to left, and a cursor brings clock and weekday or date back from bottom to top (`wipe_cursor_up`). Without long readings the short ones are shown instead, as at second 10.
+- **Clock** (centred in the left five modules): 7-segment font, blinking colon, a leading zero stays dark but keeps its place. On a new minute only the digits that changed are redrawn, with `blinds`.
+- **Right three modules**: the weekday (`MO` … `SO`, inverted on Saturday and Sunday) or the date (`31 DEZ`) in the tiny font. They change places only while readings cover the display, so the change itself is never seen; without readings the weekday stays.
+- **Second 10**: the short readings (those that fit the 64 px display in sysfont) are shown on the whole display for 1.5 s each. A cursor wipes from top to bottom (`wipe_cursor_down`) from the clock to the first reading and from each reading to the next; from the last one a cursor wipes back to the clock from bottom to top (`wipe_cursor_up`).
+- **Second 40**: the long readings (those wider than the display). A cursor wipes the display empty from top to bottom, each reading scrolls through completely from right to left, and a cursor brings the clock back from bottom to top. Without long readings the short ones are shown instead, as at second 10.
 
 Readings are only shown in these replays, not when they arrive. They are sorted by `weight` and expire after three minutes. `effect_in` and `effect_out` in the payload are ignored.
 
@@ -189,6 +189,15 @@ anim.post(Message("Door open!"), zone=1, priority=True)       # next, before the
 Priority messages go before the other waiting messages, in the order they were posted, and are never dropped when the queue is full. When the zone has shown something else (a posted message, `clear()`), the clock comes back as soon as the zone is idle. A looping playlist is never done, so `tick()` keeps returning `False` and `run_until_done()` does not return; use `Playlist(..., loop=False)` for one pass.
 
 `ClockSource(blink=":")` uses `ledfx.render.hidden(text, chars)`, which you can use in your own messages too: the characters are drawn dark but keep their width, so the rest of the text does not move. Blank columns at the start and the end of a text are cut off, so leading and trailing spaces do not shift it.
+
+An overlay is drawn over a zone on its own schedule, whatever the zone shows or animates below it. `Blink` blanks rectangles of the zone in the second half of every second, so a colon can blink while the text only changes once a minute:
+
+```python
+from ledfx import Blink
+anim.set_overlay(0, Blink([(17, 0, 18, 8)]))   # (left, top, right, bottom) in the zone
+```
+
+Your own overlay needs `advance()` (look at the time, return the seconds until its picture changes) and `__call__(image)` (return the zone's image with the overlay drawn in).
 
 Separate speeds for entry and exit: `anim.set_speed_in_out(zone, 1.0, 2.0)` or `Message(..., delay_in=0.02, delay_out=0.05)`. Also: `on_done` callbacks on messages and playlists, `shutdown(True/False)`, `set_intensity(level)`, `is_animation_advanced()`. `fade` takes 16 brightness steps each way at every intensity.
 

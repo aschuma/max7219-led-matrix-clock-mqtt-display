@@ -13,6 +13,7 @@ Modules:
                queues and playlists
     glyphs     ICONS: starter set of custom characters (add_char)
     sources    ClockSource: text that updates itself (e.g. the time)
+    overlays   Blink: drawn over a zone on its own schedule
     timing     ANIMATION_SPEED, BASE_DELAY, Pacer
     transform  flip and invert (FLIP_UD, FLIP_LR, ZoneLook)
     effects    all effects (generators of Steps), EFFECTS, run_effect
@@ -29,6 +30,7 @@ from .fonts import (BITMAP_FONTS, ParolaFont, check_bitmap_font,
                     load_bitmap_font, load_parola_fonts, parse_parola_font,
                     prepare_bitmap_text)
 from .glyphs import ICONS, from_art
+from .overlays import Blink, Overlay
 from .parola_fonts import EXT_ASCII, NUMERIC_7SEG, PAROLA_FONTS, SYSFONT
 from .render import (CENTER, LEFT, RIGHT, RenderedText, TextRenderer,
                      check_align)
@@ -43,7 +45,8 @@ __all__ = list(_effects.__all__) + [
     "ANIMATION_SPEED", "BASE_DELAY", "BITMAP_FONTS", "CENTER", "LEFT",
     "RIGHT", "FLIP_LR", "FLIP_UD", "ICONS",
     "EXT_ASCII", "NUMERIC_7SEG", "PAROLA_FONTS", "SYSFONT",
-    "Animator", "ClockSource", "Display", "Message", "Pacer", "ParolaFont",
+    "Animator", "Blink", "ClockSource", "Display", "Message", "Overlay",
+    "Pacer", "ParolaFont",
     "Playlist", "RenderedText", "Source", "State", "TextRenderer", "Zone",
     "ZoneLook",
     "check_align", "check_bitmap_font", "display_sequence", "display_text",
