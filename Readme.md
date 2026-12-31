@@ -119,7 +119,7 @@ Run the demo on the display:
 python -m ledfx.demo --effects wipe dissolve slice
 ```
 
-`ledfx/examples/` has one small, commented example per feature: `hello`, `effects`, `alignment`, `scrolling`, `zones`, `clock`, `playlist`, `fonts`, `custom_chars`, `sprites`, `zone_effects`, `speed` and `brightness`. Each runs on the display, or without hardware with `--gif PATH`, which writes an animated GIF. Their shared 64×8 setup (`open_display()` in `ledfx/examples/common.py`) can be reused in your own scripts:
+`ledfx/examples/` has one small, commented example per feature: `hello`, `effects`, `cursors`, `open_close`, `alignment`, `scrolling`, `zones`, `clock`, `playlist`, `fonts`, `custom_chars`, `sprites`, `zone_effects`, `speed` and `brightness`. Each runs on the display, or without hardware with `--gif PATH`, which writes an animated GIF. Their shared 64×8 setup (`open_display()` in `ledfx/examples/common.py`) can be reused in your own scripts:
 
 ```bash
 python -m ledfx.examples.fonts                  # on the display

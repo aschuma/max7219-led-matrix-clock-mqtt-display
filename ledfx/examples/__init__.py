@@ -11,6 +11,8 @@
 
     hello         the smallest example: one text, entry and exit effect
     effects       a tour of the entry and exit effects
+    cursors       wipe and opening/closing with a lit cursor bar
+    open_close    opening and closing, also from one text to the next
     alignment     left, center, right; per message or per zone
     scrolling     long texts: clipped, or scrolled through like a ticker
     zones         two parts of the display animating independently
@@ -27,6 +29,6 @@ common.py has the shared setup (open_display): the 64x8 display or the
 recording, and helpers to run the Animator.
 """
 
-EXAMPLES = ("hello", "effects", "alignment", "scrolling", "zones", "clock",
-            "playlist", "fonts", "custom_chars", "sprites", "zone_effects",
-            "speed", "brightness")
+EXAMPLES = ("hello", "effects", "cursors", "open_close", "alignment",
+            "scrolling", "zones", "clock", "playlist", "fonts",
+            "custom_chars", "sprites", "zone_effects", "speed", "brightness")
