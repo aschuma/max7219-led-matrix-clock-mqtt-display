@@ -88,8 +88,9 @@ def test_old_python_names_still_importable():
     assert ledfx.push_left is ledfx.scroll_left
     # since phase 8 these names mean Parola's effects
     assert ledfx.slice_ is ledfx.EFFECTS["slice"]
-    assert ledfx.scan_horiz is ledfx.EFFECTS["scan_horiz"]
-    assert ledfx.scan_vert is ledfx.EFFECTS["scan_vert"]
+    assert not hasattr(ledfx, "scan_horiz")      # scan effects removed
+    with pytest.raises(KeyError):
+        ledfx.resolve_effect("scan_horiz")
 
 
 def test_demo_accepts_old_names(tmp_path):

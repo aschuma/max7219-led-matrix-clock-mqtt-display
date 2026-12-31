@@ -29,7 +29,7 @@ No C/C++ source file of these libraries is included in this repository. The
 follows MD_Parola's design and behaviour, and it bundles three of their
 fonts as Python data:
 
-- the text effects (print, wipe, scroll, scan, grow, diagonal scroll,
+- the text effects (print, wipe, scroll, grow, diagonal scroll,
   opening/closing with cursor, slice, mesh, blinds, dissolve, fade, sprite,
   no effect), their entry/exit pairs and their timing, translated from
   MD_Parola_*.cpp (columns renumbered from Parola's right-to-left order);
@@ -61,6 +61,9 @@ and adapted them to luma.led_matrix and PIL images, a fixed 64x8 display of
 8 cascaded MAX7219 modules, zones of whole modules, a message queue instead
 of interrupting animations, dithered fades inside zones, and additional
 effects of our own (checker, interlace).
+
+2026-12, aschuma: removed the ported scan effects (PA_SCAN_HORIZ(X),
+PA_SCAN_VERT(X)) again.
 
 2026-12, aschuma: converted the fonts _sysfont, ExtASCII and numeric7Seg to
 Python (ledfx/parola_fonts.py), keyed by Unicode characters; dropped the

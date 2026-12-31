@@ -147,11 +147,11 @@ def test_effect_speed_in_engine(restore_speed):
 def test_effect_speed_in_blocking_playback(restore_speed):
     from ledfx import run_effect
     d, dev, clock = make_display()
-    run_effect(d, "scan_horiz", d.blank(), d.render("Hi"))
+    run_effect(d, "grow_up", d.blank(), d.render("Hi"))
     base = clock.now
     d2, dev2, clock2 = make_display()
-    set_effect_speed("scan_horiz", 0.5)
-    run_effect(d2, "scan_horiz", d2.blank(), d2.render("Hi"))
+    set_effect_speed("grow_up", 0.5)
+    run_effect(d2, "grow_up", d2.blank(), d2.render("Hi"))
     assert clock2.now == pytest.approx(base * 2, rel=0.05)
 
 

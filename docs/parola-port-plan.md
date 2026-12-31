@@ -22,7 +22,7 @@ non-blocking animator.
 ```
 Phase 0 ─► Phase 1 ─► Phase 2 ─┬─► Phase 9 (playlist, MQTT)
                                │
-Phase 3 ───────────────────────┼─► Phase 8 (open/close cursor, scan and sprite need text limits)
+Phase 3 ───────────────────────┼─► Phase 8 (open/close cursor and sprite need text limits)
 Phase 4 (independent, after 2) │
 Phase 5 (independent)          │
 Phase 7 ─► Phase 8a/b ─────────┘
@@ -43,7 +43,7 @@ Suggested order: **0 → 7 → 1 → 2 → 3 → 4 → 9 → 5 → 8 → 6**.
 1. **Merge the two files into one package**, for example `ledfx/`:
    - `fonts.py`: the built-in fonts, BDF/PCF loading, `check_bitmap_font`, the umlaut transliteration
    - `render.py`: text to image (today's `Display._draw`, `render`, `render_wide`)
-   - `effects/`: one module per effect family (wipe, scan, open/close, scroll, misc, sprite, grow, diag)
+   - `effects/`: one module per effect family (wipe, open/close, scroll, misc, sprite, grow, diag)
    - `engine.py`: zones and the animator (Phases 1 and 2)
    - `demo.py`: the CLI and demo loop (today's `main()`)
    - Keep `led_effects.py` as a thin wrapper that re-exports the old API, so existing callers keep working.
@@ -122,9 +122,9 @@ Suggested order: **0 → 7 → 1 → 2 → 3 → 4 → 9 → 5 → 8 → 6**.
 ## Phase 3: Alignment and long text
 
 > **Status: done (2026-12-30).** `TextRenderer.layout(text, align)` returns `RenderedText(image, extent, width)`; `render(text, align)` and `Display.render(text, align)` take `"left"`, `"center"` (default, unchanged pixels) or `"right"`. Too-long text is cut like Parola (LEFT keeps the start, RIGHT the end, CENTER the middle). In the engine: `Message(align=…, overflow="clip"|"scroll")`, per-zone `set_alignment()`, and `get_text_extent(z)` in display columns. `overflow="scroll"` replaces `effect_in` with a scroll from the right until the text's end is visible (the last frame equals the right-aligned text), then pause and `effect_out`; short text still uses `effect_in`.
-> Effects that need text limits later (opening/closing cursor, scan, sprite) can take them from the images' bounding boxes, so the effect signature stays `(canvas, old, new, delay)`.
+> Effects that need text limits later (opening/closing cursor, sprite) can take them from the images' bounding boxes, so the effect signature stays `(canvas, old, new, delay)`.
 
-1. Change `render(msg)` to `render(msg, align) -> RenderedText(image, limit_left, limit_right)`, with `align` being `LEFT`, `CENTER` or `RIGHT`. The text limits are Parola's `_limitLeft`/`_limitRight`, the columns the text actually occupies. Opening, closing, scanning and sprite effects use them; for example, `effectOpen` opens from the middle of the *text*, not the middle of the display.
+1. Change `render(msg)` to `render(msg, align) -> RenderedText(image, limit_left, limit_right)`, with `align` being `LEFT`, `CENTER` or `RIGHT`. The text limits are Parola's `_limitLeft`/`_limitRight`, the columns the text actually occupies. Opening, closing and sprite effects use them; for example, `effectOpen` opens from the middle of the *text*, not the middle of the display.
 2. **Text wider than the zone:**
    - LEFT: show the start of the text and cut off the right side.
    - RIGHT: show the end of the text and cut off the left side.
@@ -214,7 +214,7 @@ Effect names may already appear in MQTT messages or configs, so use an **alias t
 | `mesh` (4-phase checkerboard) | similar to Parola DISSOLVE | `checker` (extra effect) | New real `dissolve`: 2 steps, checkerboard `0xAA`/`0x55` OR'd over the old image, then the new image with the opposite pattern, then clean |
 | `dissolve` (random pixels) | Parola RANDOM | `random_dots` (`random` already picks a random effect) | — |
 | `blinds` (horizontal interlace) | not Parola | `interlace` | New real `blinds`: columns with `i % 4 < n` lit for n = 1…4, then opening (n = 4…1) onto the new text |
-| `scan_horiz` (same as `wipe_cursor`) | duplicate | alias of `wipe_cursor` until Phase 8 | Real `scan_horiz` in Phase 8 |
+| `scan_horiz` (same as `wipe_cursor`) | duplicate | alias of `wipe_cursor` until Phase 8 | Real `scan_horiz` in Phase 8; removed again on 2026-12-31 |
 | `push_left` / `right` / `up` / `down` | Parola SCROLL_* | `scroll_left` / … | `push_*` stay as aliases |
 
 Steps: an `ALIASES` dict in `run_effect`; log a deprecation warning once per old name; update the README and the demo.
@@ -225,24 +225,21 @@ Steps: an `ALIASES` dict in `run_effect`; log a deprecation warning once per old
 
 ## Phase 8: Missing effects and entry/exit asymmetry
 
-> **Status: done (2026-12-30).** `effects/parola.py` ports PA_SCAN_HORIZ(X), PA_SCAN_VERT(X), PA_GROW_UP/DOWN, the four diagonal scrolls, PA_OPENING/CLOSING_CURSOR, PA_SLICE and PA_NO_EFFECT, each with its own entry and exit (`<name>_in`/`<name>_out`), converted from Parola's right-to-left column numbering. `EFFECT_INFO` (`EffectInfo`: enter, exit, category, uses_contrast, in_random, description) is the registry; the engine runs `exit` for `effect_out`; `EFFECTS[name]` stays one function (`two_way` picks the exit when old shows something and new is blank); `get_effect(name, exiting)` and `run_effect(..., exiting=)` choose explicitly. "random" never picks `no_effect`.
-> Differences from Parola: text limits come from the lit columns of the text (bounding box) instead of `_limitLeft/_limitRight`; scans always run left to right (Parola reverses them for PA_RIGHT and its right-aligned scan exit stops after one frame); every exit ends blank (Parola's X variants leave the text standing); slice moves `SLICE_PIXELS` = 3 columns per step at 0.75× the delay (a full display needs ~1000 one-column steps in Parola), and skips empty columns without spending a step; the 8-frame vertical effects use 3× the delay, like `scroll_up`. Kept as they were: the existing scroll effects (they already leave in the direction they came from), `opening`/`closing` (full width, golden frames).
-> **Changed meaning:** the old names `slice`, `scan_horiz` and `scan_vert` (aliases since phase 7) and the Python names `slice_`, `scan_horiz`, `scan_vert` now are Parola's effects. The aliases are gone; use `mesh`, `wipe_cursor`, `wipe_cursor_down` for the old look.
+> **Status: done (2026-12-30).** `effects/parola.py` ports PA_GROW_UP/DOWN, the four diagonal scrolls, PA_OPENING/CLOSING_CURSOR, PA_SLICE and PA_NO_EFFECT, each with its own entry and exit (`<name>_in`/`<name>_out`), converted from Parola's right-to-left column numbering. (The scan effects PA_SCAN_HORIZ(X) and PA_SCAN_VERT(X) were ported too, but removed again on 2026-12-31: on a 64×8 display they barely show.) `EFFECT_INFO` (`EffectInfo`: enter, exit, category, uses_contrast, in_random, description) is the registry; the engine runs `exit` for `effect_out`; `EFFECTS[name]` stays one function (`two_way` picks the exit when old shows something and new is blank); `get_effect(name, exiting)` and `run_effect(..., exiting=)` choose explicitly. "random" never picks `no_effect`.
+> Differences from Parola: text limits come from the lit columns of the text (bounding box) instead of `_limitLeft/_limitRight`; every exit ends blank; slice moves `SLICE_PIXELS` = 3 columns per step at 0.75× the delay (a full display needs ~1000 one-column steps in Parola), and skips empty columns without spending a step; the 8-frame vertical effects use 3× the delay, like `scroll_up`. Kept as they were: the existing scroll effects (they already leave in the direction they came from), `opening`/`closing` (full width, golden frames).
+> **Changed meaning:** the old name `slice` (alias since phase 7) and the Python name `slice_` now are Parola's effect; use `mesh` for the old look. The old names `scan_horiz` and `scan_vert` no longer exist (unknown effect names raise `KeyError`); use `wipe_cursor` and `wipe_cursor_down` for their old look.
 > **Changed later (review):** a change of text (old and new both show something) with a two-way effect plays the exit of the old text, then the entry of the new one (`EffectInfo.change`, also in `two_way` and so in `run_effect`). Before, the entry ran and the old text vanished on the first frame.
 > **Added later (leftovers):** `EffectInfo.speed` (default 1.0) with `set_effect_speed(name, factor)`; the engine and `run_effect` divide the delay by it, on top of the zone speed. The built-in delay factors (3× vertical, slice) stay in the effects.
 
 ### 8a. Entry and exit as separate implementations
 - Each effect may provide `enter(blank → text)`, `exit(text → blank)` and, optionally, `change(a → b)`.
 - If one is missing, fall back to the current blend logic.
-- Effects that really need their own exit: scroll (exits in the **same** direction it entered), slice, sprite, grow, diagonal, scan.
+- Effects that really need their own exit: scroll (exits in the **same** direction it entered), slice, sprite, grow, diagonal.
 
 ### 8b. New effects
 
 | Effect | In | Out | Frames (64×8) |
 |---|---|---|---|
-| `scan_horiz` | Only **one** text column is visible and it moves left to right; at the end the full text appears | The same scan, then the text is gone | ~W |
-| `scan_horizx` | The full text, with **one blank column** moving through it | the same | ~W |
-| `scan_vert` / `scan_vertx` | The same for rows (bit mask `1 << n`, n = 0…7) | the same | ~8 |
 | `opening_cursor` / `closing_cursor` | Like opening/closing, with lit columns ahead of the edge. Uses the **text limits** (Phase 3), not the full width | reversed | ~W/2 |
 | `scroll_up_left`, `up_right`, `down_left`, `down_right` | Text starts shifted by (n, n) diagonally, n = 7 → 0; the uncovered area is cleared | Shifts by 1 px per frame until it's gone | ~8 in / ~W out |
 | `grow_up` / `grow_down` | Row mask grows (`0xFF >> n` or `(m << 1) \| 1`) | Shrinks the opposite way | 8 |

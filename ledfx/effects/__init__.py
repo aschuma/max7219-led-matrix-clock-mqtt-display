@@ -103,10 +103,6 @@ EFFECT_INFO: Dict[str, EffectInfo] = {i.name: i for i in [
     _pair("scroll_up_right", "diagonal"),
     _pair("scroll_down_left", "diagonal"),
     _pair("scroll_down_right", "diagonal"),
-    _pair("scan_horiz", "scan"),
-    _pair("scan_horizx", "scan"),
-    _pair("scan_vert", "scan"),
-    _pair("scan_vertx", "scan"),
     _pair("grow_up", "grow"),
     _pair("grow_down", "grow"),
     _pair("slice", "slice"),
@@ -238,10 +234,6 @@ scroll_up_left = EFFECTS["scroll_up_left"]
 scroll_up_right = EFFECTS["scroll_up_right"]
 scroll_down_left = EFFECTS["scroll_down_left"]
 scroll_down_right = EFFECTS["scroll_down_right"]
-scan_horiz = EFFECTS["scan_horiz"]
-scan_horizx = EFFECTS["scan_horizx"]
-scan_vert = EFFECTS["scan_vert"]
-scan_vertx = EFFECTS["scan_vertx"]
 grow_up = EFFECTS["grow_up"]
 grow_down = EFFECTS["grow_down"]
 slice_ = EFFECTS["slice"]
@@ -261,8 +253,7 @@ __all__ = [
     "mesh", "blinds", "dissolve", "random_dots", "fade", "checker",
     "interlace", "no_effect", "opening_cursor", "closing_cursor",
     "scroll_up_left", "scroll_up_right", "scroll_down_left",
-    "scroll_down_right", "scan_horiz", "scan_horizx", "scan_vert",
-    "scan_vertx", "grow_up", "grow_down", "slice_", "sprite",
+    "scroll_down_right", "grow_up", "grow_down", "slice_", "sprite",
     "EFFECT_INFO", "EffectInfo", "effect_info", "two_way",
     "set_effect_speed",
     # old names

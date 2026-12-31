@@ -17,8 +17,9 @@ import ledfx
 # "dissolve" and "blinds" now mean Parola's effects and have no reference.
 RENAMED = {
     "slice": "mesh", "mesh": "checker", "dissolve": "random_dots",
-    "blinds": "interlace", "scan_horiz": "wipe_cursor",
-    "scan_vert": "wipe_cursor_down", "push_left": "scroll_left",
+    "blinds": "interlace", "push_left": "scroll_left",
+    # the original scan_horiz/scan_vert looked like the cursor wipes
+    "scan_horiz": "wipe_cursor", "scan_vert": "wipe_cursor_down",
     "push_right": "scroll_right", "push_up": "scroll_up",
     "push_down": "scroll_down",
 }
@@ -26,8 +27,7 @@ NEW_WITHOUT_REFERENCE = {
     "dissolve", "blinds",                          # phase 7
     "no_effect", "opening_cursor", "closing_cursor", "scroll_up_left",
     "scroll_up_right", "scroll_down_left", "scroll_down_right",
-    "scan_horiz", "scan_horizx", "scan_vert", "scan_vertx", "grow_up",
-    "grow_down", "slice",                          # phase 8
+    "grow_up", "grow_down", "slice",               # phase 8
     "sprite",                                      # phase 6
 }
 

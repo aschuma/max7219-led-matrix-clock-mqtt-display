@@ -22,7 +22,7 @@ for _name in ["print_", "wipe", "wipe_right_to_left", "wipe_up", "wipe_down",
               "scroll_left", "scroll_right", "scroll_up", "scroll_down",
               "mesh", "blinds", "random_dots", "fade", "checker",
               "interlace", "slice_", "push_left", "push_right", "push_up",
-              "push_down", "scan_horiz", "scan_vert"]:
+              "push_down"]:
     globals()[_name] = _fx.blocking(getattr(_fx, _name))
 EFFECTS = {_n: _fx.blocking(_e) for _n, _e in _fx.EFFECTS.items()}
 dissolve = EFFECTS["dissolve"] = _fx.legacy_dissolve

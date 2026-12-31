@@ -3,8 +3,8 @@
 # Portions inspired by and ported from MD_Parola / MD_MAX72XX,
 # Copyright (C) 2012-2023 Marco Colli (LGPL-2.1-or-later).
 # Ported to Python and modified in 2026; see licenses/parola-notice.txt.
-"""Parola effects with separate entry and exit (MD_Parola_Scan, _Grow,
-_Diag, _Slice, _Open/_Close with light bar, _Sprite, PA_NO_EFFECT).
+"""Parola effects with separate entry and exit (MD_Parola_Grow, _Diag,
+_Slice, _Open/_Close with light bar, _Sprite, PA_NO_EFFECT).
 
 Like in Parola, an entry starts from a cleared zone (the old image is
 gone at once) and works within the text's limits: the first and last lit
@@ -20,7 +20,7 @@ when old has something and new is blank.
 """
 from __future__ import annotations
 
-from typing import Callable, Iterator, List, Optional, Tuple
+from typing import Iterator, List, Optional, Tuple
 
 from .base import Canvas, Effect, Img, Step, Steps
 
@@ -95,69 +95,6 @@ def no_effect(d: Canvas, old: Img, new: Img, delay: float) -> Steps:
     """Parola's PA_NO_EFFECT: does nothing, the zone keeps showing what it
     showed (a place holder for "entry only" or "exit only")."""
     return iter(())
-
-
-# ------------------------------------------------------------------- scan ---
-def _hscan_in(blank_col: bool) -> Effect:
-    def run(d: Canvas, old: Img, new: Img, delay: float) -> Steps:
-        s = span(new)
-        if s is not None:
-            for x in range(s[0], s[1]):
-                col = (x, 0, x + 1, d.H)
-                f = _without(new, col) if blank_col else _only(d, new, col)
-                yield Step(f, delay)
-        yield Step(new, delay)
-    return run
-
-
-def _hscan_out(blank_col: bool) -> Effect:
-    def run(d: Canvas, old: Img, new: Img, delay: float) -> Steps:
-        s = span(old)
-        if s is not None:
-            for x in range(s[0], s[1] + 1):
-                col = (x, 0, x + 1, d.H)
-                f = _without(old, col) if blank_col else _only(d, old, col)
-                yield Step(f, delay)
-        yield Step(new, delay)
-    return run
-
-
-def _vscan(blank_row: bool, rows: Callable[[int], range], img_of: int
-           ) -> Effect:
-    def run(d: Canvas, old: Img, new: Img, delay: float) -> Steps:
-        src = (old, new)[img_of]
-        for y in rows(d.H):
-            row = (0, y, d.W, y + 1)
-            f = _without(src, row) if blank_row else _only(d, src, row)
-            yield Step(f, delay * VERTICAL)
-        yield Step(new, delay * VERTICAL)
-    return run
-
-
-scan_horiz_in = _hscan_in(False)
-scan_horiz_in.__doc__ = ("Parola's PA_SCAN_HORIZ: a single text column "
-                         "runs left to right, then the whole text appears.")
-scan_horiz_out = _hscan_out(False)
-scan_horiz_out.__doc__ = ("A single column of the text runs left to right, "
-                          "then the text is gone.")
-scan_horizx_in = _hscan_in(True)
-scan_horizx_in.__doc__ = ("Parola's PA_SCAN_HORIZX: the text with one blank "
-                          "column running left to right through it.")
-scan_horizx_out = _hscan_out(True)
-scan_horizx_out.__doc__ = ("A blank column runs through the text, then the "
-                           "text is gone.")
-scan_vert_in = _vscan(False, lambda h: range(h), 1)
-scan_vert_in.__doc__ = ("Parola's PA_SCAN_VERT: a single text row runs top "
-                        "to bottom, then the whole text appears.")
-scan_vert_out = _vscan(False, lambda h: range(h - 1, -1, -1), 0)
-scan_vert_out.__doc__ = ("A single row of the text runs bottom to top, then "
-                         "the text is gone.")
-scan_vertx_in = _vscan(True, lambda h: range(h), 1)
-scan_vertx_in.__doc__ = ("Parola's PA_SCAN_VERTX: the text with one blank "
-                         "row running top to bottom through it.")
-scan_vertx_out = _vscan(True, lambda h: range(h - 1, -1, -1), 0)
-scan_vertx_out.__doc__ = ("A blank row runs bottom to top through the text, "
-                          "then the text is gone.")
 
 
 # ------------------------------------------------------------------- grow ---

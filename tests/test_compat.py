@@ -12,8 +12,7 @@ OLD_API = [
     "Effect", "Img", "Rect", "blend", "check_bitmap_font", "display_text",
     "load_bitmap_font", "mask_from", "prepare_bitmap_text", "run_effect",
     "scroll_text", "print_", "wipe", "wipe_right_to_left", "wipe_up",
-    "wipe_down", "wipe_cursor", "opening", "closing", "scan_horiz",
-    "scan_vert", "blinds", "mesh", "slice_", "push_left", "push_right",
+    "wipe_down", "wipe_cursor", "opening", "closing", "blinds", "mesh", "slice_", "push_left", "push_right",
     "push_up", "push_down", "dissolve", "fade", "main",
 ]
 

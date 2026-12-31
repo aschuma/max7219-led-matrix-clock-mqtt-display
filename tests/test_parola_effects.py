@@ -90,38 +90,6 @@ def test_engine_uses_the_exit_for_effect_out():
     assert dev.images[-1].getbbox() is None
 
 
-# -------------------------------------------------------------- scan ---
-def test_scan_horiz():
-    fin = frames("scan_horiz", BLANK, NEW, False)
-    assert len(fin) == 24 - 10 + 1
-    for x, f in zip(range(10, 24), fin):
-        assert cols_lit(f) in ([x], [])              # one column (or a gap)
-    assert fin[-1] == NEW
-    fout = frames("scan_horiz", NEW, BLANK, True)
-    assert [cols_lit(f) for f in fout[:10]] == [[x] for x in range(10, 20)]
-    assert fout[-1] == BLANK
-
-
-def test_scan_horizx():
-    fin = frames("scan_horizx", BLANK, NEW, False)
-    assert set(cols_lit(NEW)) - set(cols_lit(fin[0])) == {10}
-    assert fin[-1] == NEW
-    fout = frames("scan_horizx", NEW, BLANK, True)
-    assert set(cols_lit(NEW)) - set(cols_lit(fout[-2])) == {24}
-    assert fout[-1] == BLANK
-
-
-def test_scan_vert():
-    fin = frames("scan_vert", BLANK, NEW, False)
-    assert [lit_rows(f) for f in fin[:8]] == [[y] for y in range(8)]
-    assert fin[-1] == NEW
-    fout = frames("scan_vert", NEW, BLANK, True)
-    assert [lit_rows(f) for f in fout[:8]] == [[y] for y in range(7, -1, -1)]
-    assert fout[-1] == BLANK
-    fx = frames("scan_vertx", BLANK, NEW, False)
-    assert lit_rows(fx[0]) == list(range(1, 8))
-
-
 # -------------------------------------------------------------- grow ---
 def test_grow_up():
     fin = frames("grow_up", BLANK, NEW, False)

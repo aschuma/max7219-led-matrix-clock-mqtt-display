@@ -16,7 +16,6 @@ TOUR = [
     ("wipe", "wipe"),
     ("scroll_up", "scroll_down"),
     ("opening_cursor", "closing_cursor"),
-    ("scan_horiz", "scan_vertx"),
     ("grow_up", "grow_down"),
     ("scroll_up_left", "scroll_down_right"),
     ("slice", "slice"),
