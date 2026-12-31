@@ -2,7 +2,12 @@
 led_effects.py (as it was before the split into ledfx).
 
 tests/data/golden_digests.json holds, per case, the number of steps and a
-SHA-1 over all frames and contrast() calls."""
+SHA-1 over all frames and contrast() calls.
+
+The effects the original did not have are pinned the same way in
+tests/data/pinned_digests.json, so that a change to their frames is
+noticed. After an intended change, write that file again with
+    python tests/test_golden.py"""
 import hashlib
 import json
 import os
@@ -32,8 +37,17 @@ NEW_WITHOUT_REFERENCE = {
     "grow_up", "grow_down", "slice", "sprite",
 }
 
-GOLDEN = json.load(open(os.path.join(os.path.dirname(__file__), "data",
-                                     "golden_digests.json")))
+DATA = os.path.join(os.path.dirname(__file__), "data")
+
+
+def load(name):
+    with open(os.path.join(DATA, name), encoding="utf-8") as fp:
+        return json.load(fp)
+
+
+GOLDEN = load("golden_digests.json")
+PINNED_FILE = "pinned_digests.json"
+PINNED_TEXTS = [("", "Abc 0123"), ("Hallo", "Welt äöü"), ("Abc 0123", "")]
 
 
 class Rec(dummy):
@@ -82,3 +96,30 @@ def test_golden_covers_all_effects():
     names = {RENAMED.get(k.split("|")[1], k.split("|")[1])
              for k in GOLDEN if k != "scroll"}
     assert names == set(ledfx.EFFECTS) - NEW_WITHOUT_REFERENCE
+
+
+# ------------------------------------------------- effects without reference
+def play_pinned(name, a, b):
+    dev = Rec()
+    d = ledfx.Display(dev, 16, sleep=no_sleep)
+    d.set_sprite_data(ledfx.SPRITES["walker"])
+    random.seed(42)
+    ledfx.run_effect(d, name, d.render(a), d.render(b))
+    return digest(dev.log)
+
+
+PINNED_KEYS = [f"{name}|{a}|{b}" for name in sorted(NEW_WITHOUT_REFERENCE)
+               for a, b in PINNED_TEXTS]
+
+
+@pytest.mark.parametrize("key", PINNED_KEYS)
+def test_new_effect_frames_are_unchanged(key):
+    assert play_pinned(*key.split("|")) == load(PINNED_FILE)[key]
+
+
+if __name__ == "__main__":
+    with open(os.path.join(DATA, PINNED_FILE), "w", encoding="utf-8") as out:
+        json.dump({key: play_pinned(*key.split("|")) for key in PINNED_KEYS},
+                  out, indent=1, ensure_ascii=False, sort_keys=True)
+        out.write("\n")
+    print(f"written: {PINNED_FILE} ({len(PINNED_KEYS)} cases)")

@@ -157,6 +157,9 @@ scroll_down_left_in, scroll_down_left_out = (_diag_in(-1, 1),
 scroll_down_right_in, scroll_down_right_out = (_diag_in(1, 1),
                                                _diag_out(1, 1))
 for _name, (_mx, _my) in _DIAG.items():
+    for _end in ("in", "out"):
+        globals()[f"scroll_{_name}_{_end}"].__name__ = \
+            f"scroll_{_name}_{_end}"
     globals()[f"scroll_{_name}_in"].__doc__ = (
         f"Parola's PA_SCROLL_{_name.upper()}: the text moves "
         f"{_name.replace('_', ' and ')} diagonally into place.")

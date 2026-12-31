@@ -1,0 +1,158 @@
+{
+ "blinds|Abc 0123|": {
+  "digest": "63cf68fb66be4ba18a2c5e63ee49162dad4d8474",
+  "steps": 9
+ },
+ "blinds|Hallo|Welt äöü": {
+  "digest": "5b2e175e39837d1b4d95c41d068bac34bab2833f",
+  "steps": 9
+ },
+ "blinds||Abc 0123": {
+  "digest": "abdc212d908a4310a65b0077766e041daeed25e3",
+  "steps": 9
+ },
+ "closing_cursor|Abc 0123|": {
+  "digest": "f51ccdff0e2abcce2d86cf3759a4eff850edf1cb",
+  "steps": 29
+ },
+ "closing_cursor|Hallo|Welt äöü": {
+  "digest": "b8bfefa2cd219bb3e98c539bfbdd797b69285a5b",
+  "steps": 45
+ },
+ "closing_cursor||Abc 0123": {
+  "digest": "26d1726641f158bc1eadffbe3606818f98747c07",
+  "steps": 29
+ },
+ "dissolve|Abc 0123|": {
+  "digest": "aebc2941811973c31b1246d4bcc9d842f537209a",
+  "steps": 4
+ },
+ "dissolve|Hallo|Welt äöü": {
+  "digest": "d8cccbeabd00f47ccf9780222b2d9eb61b08297d",
+  "steps": 4
+ },
+ "dissolve||Abc 0123": {
+  "digest": "79bcfcaa24dbfaee9e828ea4eabddc4bba5535a5",
+  "steps": 4
+ },
+ "grow_down|Abc 0123|": {
+  "digest": "1f51b1ae11e1b2f9e09d4b7137b4cf450627b3d8",
+  "steps": 11
+ },
+ "grow_down|Hallo|Welt äöü": {
+  "digest": "764a54ce4e637f337a26659bee314f830135fd9a",
+  "steps": 19
+ },
+ "grow_down||Abc 0123": {
+  "digest": "8b70b8e359aa7770d6b519d57087ccae7ca8f4ae",
+  "steps": 9
+ },
+ "grow_up|Abc 0123|": {
+  "digest": "9653c475094261d10a93a59193eda280abf8912e",
+  "steps": 10
+ },
+ "grow_up|Hallo|Welt äöü": {
+  "digest": "fb1da3181f505d79b699aa5da2213043ef334348",
+  "steps": 19
+ },
+ "grow_up||Abc 0123": {
+  "digest": "aae6c2c8b29629a03286c8ead39b0c0ff9464dea",
+  "steps": 10
+ },
+ "no_effect|Abc 0123|": {
+  "digest": "64046abd896c77ca1de65cecedab754447bf6c8f",
+  "steps": 1
+ },
+ "no_effect|Hallo|Welt äöü": {
+  "digest": "64046abd896c77ca1de65cecedab754447bf6c8f",
+  "steps": 1
+ },
+ "no_effect||Abc 0123": {
+  "digest": "64046abd896c77ca1de65cecedab754447bf6c8f",
+  "steps": 1
+ },
+ "opening_cursor|Abc 0123|": {
+  "digest": "aded521d8d30006104e2250f2d65d3b7a7ca96f9",
+  "steps": 29
+ },
+ "opening_cursor|Hallo|Welt äöü": {
+  "digest": "d83fd3b886ec1542b2c1e39e80775b3b1dd6dfd4",
+  "steps": 45
+ },
+ "opening_cursor||Abc 0123": {
+  "digest": "8f7503cbc889ae18a8f85a5ec429540ba99e3dcf",
+  "steps": 29
+ },
+ "scroll_down_left|Abc 0123|": {
+  "digest": "3f081512a506140c9d39f25dfb8bc3a3813a3fc4",
+  "steps": 10
+ },
+ "scroll_down_left|Hallo|Welt äöü": {
+  "digest": "d86ee24083e350e1fd2f14f2a4364252fd0c7215",
+  "steps": 18
+ },
+ "scroll_down_left||Abc 0123": {
+  "digest": "95e2328c3b24ab4da74d1f44521ba8270dd3c392",
+  "steps": 9
+ },
+ "scroll_down_right|Abc 0123|": {
+  "digest": "0463cf812a79cb42f23b760e21b9fe6b552a43ee",
+  "steps": 10
+ },
+ "scroll_down_right|Hallo|Welt äöü": {
+  "digest": "aeb7b4c989a5e95e466e767a234faf76e2f06262",
+  "steps": 18
+ },
+ "scroll_down_right||Abc 0123": {
+  "digest": "1eb773b1fb0230692dbf1d2479ee7ab4848d62ee",
+  "steps": 9
+ },
+ "scroll_up_left|Abc 0123|": {
+  "digest": "6797f387e84aec062fb55cc80476ad1791334963",
+  "steps": 10
+ },
+ "scroll_up_left|Hallo|Welt äöü": {
+  "digest": "bcc59738b212f31cef3b8a79e536d15a582ee3c1",
+  "steps": 18
+ },
+ "scroll_up_left||Abc 0123": {
+  "digest": "10ce60ec71d971d742c3a6ef062f151ef3564c91",
+  "steps": 9
+ },
+ "scroll_up_right|Abc 0123|": {
+  "digest": "b6742ea55d79af949d594f48bcf886e2191afdb9",
+  "steps": 10
+ },
+ "scroll_up_right|Hallo|Welt äöü": {
+  "digest": "93f345527a8658b4dae0c130961a3522f28c52c7",
+  "steps": 18
+ },
+ "scroll_up_right||Abc 0123": {
+  "digest": "a78fb9eefc03789561bbe0ae498d6dd57fb88712",
+  "steps": 9
+ },
+ "slice|Abc 0123|": {
+  "digest": "7f4ac675f965d38048dec330dbb5a2376ba49a33",
+  "steps": 526
+ },
+ "slice|Hallo|Welt äöü": {
+  "digest": "c3d8c28ce5cc1a041d41c955216cf6cb10388222",
+  "steps": 813
+ },
+ "slice||Abc 0123": {
+  "digest": "e4c23c4019af21e3a1253a7e6b4f03b880f72843",
+  "steps": 519
+ },
+ "sprite|Abc 0123|": {
+  "digest": "03664018a564d002f744f22ce28526020a4f38cd",
+  "steps": 72
+ },
+ "sprite|Hallo|Welt äöü": {
+  "digest": "f7f40bdf09191164aaaada102fe30f4e6bd0ea23",
+  "steps": 142
+ },
+ "sprite||Abc 0123": {
+  "digest": "97e2f2a6e347efdbb6b834c75118933e72edadc1",
+  "steps": 71
+ }
+}

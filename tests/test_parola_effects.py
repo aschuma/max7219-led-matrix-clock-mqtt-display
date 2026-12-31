@@ -55,6 +55,7 @@ def test_every_effect_has_info_and_description():
         assert info.name == name
         assert info.description, name
         assert info.category
+        assert EFFECTS[name].__name__ != "run", name
 
 
 def test_fade_is_the_only_contrast_effect():
