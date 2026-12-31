@@ -21,7 +21,7 @@ import re
 from dataclasses import dataclass
 from typing import Dict, List, Sequence, Tuple
 
-from .fonts import _c_values
+from .fonts import _C_NUMBER, _c_int, _c_values
 from .glyphs import from_art
 
 
@@ -63,8 +63,9 @@ class Sprite:
         return self.data[f * self.width:(f + 1) * self.width]
 
 
-_CONST = re.compile(r"(?:#define\s+(\w+)\s+(\d+))|"
-                    r"(?:const\s+\w+\s+(\w+)\s*=\s*(\d+)\s*;)")
+_CONST = re.compile(r"(?:#define\s+(\w+)\s+(" + _C_NUMBER + r")\b)|"
+                    r"(?:const\s+\w+\s+(\w+)\s*=\s*(" + _C_NUMBER +
+                    r")\s*;)")
 _ARRAY = re.compile(r"(\w+)\s*\[\s*(\w+)\s*\*\s*(\w+)\s*\]\s*=\s*\{(.*?)\}\s*;",
                     re.S)
 
@@ -87,13 +88,13 @@ def load_sprites(path: str) -> Dict[str, Sprite]:
     for m in _CONST.finditer(src):
         name, value = (m.group(1), m.group(2)) if m.group(1) else \
             (m.group(3), m.group(4))
-        consts[name] = int(value)
+        consts[name] = _c_int(value)
     sprites: Dict[str, Sprite] = {}
     for name, a, b, body in _ARRAY.findall(src):
         try:
-            na = consts[a] if a in consts else int(a, 0)
-            nb = consts[b] if b in consts else int(b, 0)
-        except ValueError:
+            na = consts[a] if a in consts else _c_int(a)
+            nb = consts[b] if b in consts else _c_int(b)
+        except (ValueError, IndexError):
             continue
         frames, width = (nb, na) if a.upper().startswith("W") or \
             b.upper().startswith("F") else (na, nb)

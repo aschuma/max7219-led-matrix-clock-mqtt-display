@@ -73,9 +73,12 @@ const uint8_t PROGMEM box[F_BOX * W_BOX] =  // a box
 };
 const uint8_t PROGMEM swapped[W_BOX * F_BOX] = { 1,2, 3,4, 5,6 };
 const uint8_t other[] = { 1, 2 };
+const uint8_t W_HEX = 0x02;
+const uint8_t PROGMEM hexed[1 * W_HEX] = { B00000001, 0x80 };
 ''')
     sprites = load_sprites(str(ino))
-    assert set(sprites) == {"box", "swapped"}
+    assert set(sprites) == {"box", "swapped", "hexed"}
+    assert sprites["hexed"].data == (1, 128)
     assert (sprites["box"].width, sprites["box"].frames) == (2, 3)
     assert sprites["swapped"] == Sprite((1, 2, 3, 4, 5, 6), 2, 3, "swapped")
 

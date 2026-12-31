@@ -42,7 +42,7 @@ def test_column_path_matches_luma(font, msg):
     """With spacing 1 the new column renderer draws exactly like luma's
     proportional legacy text, which the golden frames are based on."""
     r = TextRenderer(64, 8, font)
-    assert r._draw_runs([(False, msg)], 1).getbbox() == \
+    assert r._draw_runs([("text", msg)], 1).getbbox() == \
         r._draw_plain(msg, 1).getbbox()
     a = r.render_wide(msg)
     r.set_char_spacing(1)
@@ -219,6 +219,21 @@ def test_parse_parola_font_versions():
         parse_parola_font([ord("F"), 1, 65, 65, 16, 1, 1])   # 16 px high
     with pytest.raises(ValueError):
         parse_parola_font([ord("F"), 1, 65, 66, 8, 1, 1])    # cut off
+    for header in ([ord("F")], [ord("F"), 1, 65], [ord("F"), 2, 0, 65, 0]):
+        with pytest.raises(ValueError, match="header"):
+            parse_parola_font(header)
+
+
+def test_c_number_literals(tmp_path):
+    src = tmp_path / "f.h"
+    src.write_text('''
+const uint8_t font7[] = { 'F', 1, 'A', 'B', 8,
+  2, B0000111, 010,      // Arduino binary, octal
+  3, 0x01u, '\\n', '\\\'',  // suffix, escapes
+};
+''')
+    fonts = load_parola_fonts(str(src))
+    assert fonts["font7"].glyphs == {65: [7, 8], 66: [1, 10, 39]}
 
 
 def test_load_parola_fonts_from_c_source(tmp_path):

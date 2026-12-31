@@ -139,6 +139,8 @@ def parse_parola_font(data: Sequence[int], name: str = "",
     data = list(data)
     pos, first, last, height = 0, 0, 255, 8
     if data and data[0] == ord("F"):
+        if len(data) < 2 or len(data) < {1: 5, 2: 7}.get(data[1], 2):
+            raise ValueError(f"font {name or ''}: the header is cut off")
         version = data[1]
         if version == 1:
             first, last, height = data[2], data[3], data[4]
@@ -148,8 +150,8 @@ def parse_parola_font(data: Sequence[int], name: str = "",
             last = (data[4] << 8) | data[5]
             height = data[6]
             pos = 7
-        else:
-            pos = 2
+        else:                   # like Parola: any other version has
+            pos = 2             # no further fields, the defaults apply
     if height > 8:
         raise ValueError(f"font {name or ''} is {height} px high; only fonts "
                          f"up to 8 px are supported")
@@ -170,18 +172,34 @@ def parse_parola_font(data: Sequence[int], name: str = "",
 _C_ARRAY = re.compile(
     r"(\w+)\s*\[\s*\]\s*(?:PROGMEM\s*)?=\s*(?:PROGMEM\s*)?\{(.*?)\}\s*;",
     re.S)
-_C_TOKEN = re.compile(r"'(\\.|[^'])'|0[xX][0-9a-fA-F]+|0[bB][01]+|\d+")
+# A character literal, or a whole number: hex, 0b binary, Arduino's
+# B00101 binary, octal (leading 0) or decimal, with an optional u/l suffix.
+# Digits inside identifiers (F_PMAN1) are not numbers.
+_C_NUMBER = r"(?:0[xX][0-9a-fA-F]+|0[bB][01]+|B[01]{1,8}|\d+)"
+_C_TOKEN = re.compile(r"'(\\.|[^'])'|(?<![\w.])(" + _C_NUMBER +
+                      r")[uUlL]*(?![\w.])")
+_C_ESCAPES = {"n": 10, "t": 9, "r": 13, "0": 0}
+
+
+def _c_int(tok: str) -> int:
+    """Value of a C integer literal (see _C_NUMBER)."""
+    if tok[0] == "B":
+        return int(tok[1:], 2)
+    if len(tok) > 1 and tok[0] == "0" and tok.isdigit():
+        return int(tok, 8)
+    return int(tok, 0)
 
 
 def _c_values(body: str) -> List[int]:
     values: List[int] = []
     for m in _C_TOKEN.finditer(body):
-        tok = m.group(0)
-        if m.group(1) is not None:                       # 'F'
-            ch = m.group(1)
-            values.append(ord(ch[-1]) if ch.startswith("\\") else ord(ch))
-        else:
-            values.append(int(tok, 0))
+        ch = m.group(1)
+        if ch is None:
+            values.append(_c_int(m.group(2)))
+        elif ch.startswith("\\"):                        # '\n', '\''
+            values.append(_C_ESCAPES.get(ch[1], ord(ch[1])))
+        else:                                            # 'F'
+            values.append(ord(ch))
     return values
 
 
