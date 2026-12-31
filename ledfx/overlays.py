@@ -15,6 +15,7 @@ same moment.
 Example, a clock whose colon blinks without the text ever changing:
     anim.post(Message("12:34"), zone=0)
     anim.set_overlay(0, Blink([(17, 0, 18, 8)]))    # the colon's column
+    anim.set_overlay(0, Blink([(17, 0, 18, 8)], interval=1))    # slower
 """
 from __future__ import annotations
 
@@ -31,25 +32,34 @@ class Overlay(Protocol):
 
 
 class Blink:
-    """Blanks `rects` (zone coordinates) in the second half of every
-    second, e.g. the colon of a clock.
+    """Blanks `rects` (zone coordinates) every other `interval` seconds,
+    e.g. the colon of a clock: shown for `interval` seconds from the full
+    minute on, then dark for as long, and so on.
 
-    enabled: False shows the zone as it is (set it back to True and the
-             zone's `dirty` flag to redraw at once)
-    now:     returns the current time (for tests)
+    interval: seconds per phase; 0.5 = dark in the second half of every
+              second, 1 = dark in every odd second
+    enabled:  False shows the zone as it is (set it back to True and the
+              zone's `dirty` flag to redraw at once)
+    now:      returns the current time (for tests)
     """
 
     def __init__(self, rects: Iterable[Rect],
-                 now: Callable[[], datetime] = datetime.now) -> None:
+                 now: Callable[[], datetime] = datetime.now,
+                 interval: float = 0.5) -> None:
+        if interval <= 0:
+            raise ValueError("interval must be greater than 0")
         self.rects: List[Rect] = list(rects)
         self.now = now
+        self.interval = interval
         self.enabled = True
         self.dark = False
 
     def advance(self) -> float:
-        microsecond = self.now().microsecond
-        self.dark = microsecond >= 500_000
-        return (500_000 - microsecond % 500_000) / 1_000_000
+        t = self.now()
+        seconds = t.second + t.microsecond / 1_000_000
+        phase, into = divmod(seconds, self.interval)
+        self.dark = int(phase) % 2 == 1
+        return self.interval - into
 
     def __call__(self, image: Img) -> Img:
         if not (self.enabled and self.dark):

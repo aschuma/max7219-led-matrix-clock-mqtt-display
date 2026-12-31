@@ -31,10 +31,10 @@ SHORT, LONG = "Temp 22.5°C", "Kitchen temperature 21.5°C"
 
 
 @pytest.fixture(autouse=True)
-def unregister_digit_blinds():
+def unregister_digit_wipe():
     yield
-    EFFECT_INFO.pop(main.DIGIT_BLINDS, None)
-    EFFECTS.pop(main.DIGIT_BLINDS, None)
+    EFFECT_INFO.pop(main.DIGIT_WIPE, None)
+    EFFECTS.pop(main.DIGIT_WIPE, None)
 
 
 def make(start, messages=()):
@@ -84,24 +84,26 @@ def test_leading_zero_is_dark_and_no_digit_moves():
     assert nine.crop(rest).tobytes() == nineteen.crop(rest).tobytes()
 
 
-def test_new_minute_plays_blinds_on_the_changed_digits_only():
+def test_new_minute_wipes_the_changed_digits_from_left_to_right():
     display, device, clock = make(THURSDAY.replace(minute=39, second=59,
                                                    microsecond=400_000))
     run(display, clock, 1.4)
     hours, hour_units, tens, units = cells_of(display)
-    kept = (hours[0], 0, hour_units[2], 8)   # "12"
-    first = device.images[0]
-    assert first.crop(kept).getbbox() is not None
-    for image in device.images:
-        assert image.crop(kept).tobytes() == first.crop(kept).tobytes()
-    for cell in (tens, units):
-        assert any(lit(image.crop(cell)) == 7 * 8
-                   for image in device.images)        # blinds closed
     zone = display.animator.zone(CLOCK)
-    expected = zone.renderer.render(clock_text("12:40"), LEFT)
-    changed = (tens[0], 0, 40, 8)
-    assert zone.image.crop(changed).tobytes() == \
-        expected.crop(changed).tobytes()
+    old = zone.renderer.render(clock_text("12:39"), LEFT)
+    new = zone.renderer.render(clock_text("12:40"), LEFT)
+    kept = (hours[0], 0, hour_units[2], 8)   # "12"
+    seen = set()
+    for image in device.images:
+        assert image.crop(kept).tobytes() == old.crop(kept).tobytes()
+        shown = [image.crop(cell).tobytes() for cell in (tens, units)]
+        seen.add(tuple(
+            "old" if digit == old.crop(cell).tobytes()
+            else "new" if digit == new.crop(cell).tobytes() else "partly"
+            for digit, cell in zip(shown, (tens, units))))
+    assert seen == {("old", "old"), ("partly", "old"), ("new", "old"),
+                    ("new", "partly"), ("new", "new")}
+    assert zone.image.tobytes() == new.tobytes()
 
 
 def rows(image, top, bottom):
@@ -219,18 +221,40 @@ def test_clock_position_in_its_zone():
     display, _, _ = make(THURSDAY.replace(hour=20, second=20))
     display.tick()
     left, _, right, _ = display.animator.zone(CLOCK).image.getbbox()
-    assert (left, 40 - right) == (2, 4)
+    assert (left, 40 - right) == (2, 6)
+
+
+def test_cells_are_where_the_digits_and_the_colon_are_drawn():
+    display, _, _ = make(THURSDAY.replace(hour=20, minute=0, second=20))
+    display.tick()
+    image = display.animator.zone(CLOCK).image
+    cells = clock_cells(display.animator.zone(CLOCK).renderer)
+    # "2" at the right of its cell; ":"; "0", 7 columns wide, fills its own
+    assert [image.crop((a, 0, b, 8)).getbbox()[2] for a, b in cells] == [
+        6, 7, 1, 7, 7]
+    assert image.crop((cells[3][0], 0, cells[3][0] + 1, 8)).getbbox()
+
+
+def test_colon_has_one_blank_column_on_either_side():
+    for minute in (0, 15):                   # digits of 7 and of 6 columns
+        display, _, _ = make(THURSDAY.replace(hour=20, minute=minute,
+                                              second=20))
+        display.tick()
+        image = display.animator.zone(CLOCK).image
+        lit_columns = [lit(image.crop((x, 0, x + 1, 8))) > 0
+                       for x in range(15, 20)]
+        assert lit_columns == [True, False, True, False, True]
 
 
 def test_colon_blinks_while_the_clock_text_stays():
     display, device, clock = make(THURSDAY.replace(second=20))
     texts = set()
-    run(display, clock, 2.2,
+    run(display, clock, 3.2,
         lambda: texts.add(display.animator.zone(CLOCK).text.image.tobytes()))
     colon = cells_of(display, colon=True)
     assert [(round(t, 3), lit(image.crop(colon)) > 0)
             for t, image, _ in device.frames] == [
-        (0, True), (0.5, False), (1, True), (1.5, False), (2, True)]
+        (0, True), (1, False), (2, True), (3, False)]
     assert len(texts) == 1
 
 

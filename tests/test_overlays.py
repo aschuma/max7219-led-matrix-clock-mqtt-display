@@ -43,3 +43,13 @@ def test_blink_asked_just_before_a_change_asks_again_at_once():
     blink = Blink([RECT], now=lambda: next(times))
     assert blink.advance() < 0.001 and not blink.dark
     assert blink.advance() > 0.49 and blink.dark
+
+
+def test_blink_interval_of_a_second_is_dark_in_odd_seconds():
+    for second, microsecond, dark, rest in (
+            (0, 0, False, 1), (0, 900_000, False, 0.1),
+            (1, 250_000, True, 0.75), (2, 0, False, 1)):
+        blink = Blink([RECT], interval=1, now=lambda: START.replace(
+            second=second, microsecond=microsecond))
+        assert round(blink.advance(), 6) == rest
+        assert blink.dark is dark

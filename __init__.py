@@ -3,9 +3,9 @@
 
 Layout: two zones.
 - Modules 0-4: the clock in luma's CP437 font. The colon
-  blinks (an overlay, the text only changes once a minute), a leading
-  zero is dark but keeps its place, and on a new minute only the digits
-  that changed are redrawn, with blinds.
+  is shown and dark for a second each (an overlay, the text only changes
+  once a minute), a leading zero is dark but keeps its place, and on a
+  new minute a wipe from left to right redraws the digits that changed.
 - Modules 5-7: the weekday (MO ... SO, inverted on Saturday and Sunday) or
   the date (31 DEZ) in the tiny font. They change places only while
   readings cover the display, so the change itself is never seen.
@@ -27,12 +27,12 @@ Run:  python __init__.py                   (on the display)
 import argparse
 import time
 from datetime import datetime, timedelta
+from types import SimpleNamespace
 
 from luma.core.legacy.font import proportional
 
 from ledfx import Animator, Blink, Message
-from ledfx.effects import (EFFECT_INFO, EFFECTS, EffectInfo, Step, blend,
-                           blinds, mask_from)
+from ledfx.effects import EFFECT_INFO, EFFECTS, EffectInfo, Step, wipe
 from ledfx.fonts import BITMAP_FONTS
 from ledfx.recording import FakeClock, RecordingDevice, save_gif
 from ledfx.render import LEFT, PHANTOM, TextRenderer
@@ -40,13 +40,16 @@ from ledfx.render import LEFT, PHANTOM, TextRenderer
 ZONES = [(0, 4), (5, 7)]     # clock: 40 px, weekday, date, readings: 24 px
 CLOCK, INFO = 0, 1
 CLOCK_FONT, TEXT_FONT, REST_FONT = "cp437", "sysfont", "tiny"
-# The font's digits are 6 or 7 columns wide. In the clock each one sits
-# at the right of a cell of 7 columns, so the digits never move, and the
-# colon gets a blank column in front, as most digits bring one behind it.
-# The first digit is only ever 1 or 2 (or dark), which need 6 columns.
-DIGIT_WIDTH, COLON_WIDTH, TENS_WIDTH = 7, 3, 6
+# The font's digits are 6 or 7 columns wide. In the clock each one has a
+# cell of 7 columns, so the digits never move: the hours sit at the right
+# of their cells and the minutes at the left, which leaves one blank
+# column on either side of the colon. The first digit of the hours is
+# only ever 1 or 2 (or dark), which need 6 columns. The colon is the
+# thin one of COLON_FONT.
+DIGIT_WIDTH, COLON_WIDTH, TENS_WIDTH = 7, 1, 6
+COLON_FONT = "tiny"
 # Two dark columns in front of the clock are its left margin (the clock is
-# aligned left; 4 columns stay free behind it). Dark, not blank: blank
+# aligned left; at least 6 columns stay free behind it). Dark, not blank: blank
 # columns at the edge of a text do not count.
 EDGE = PHANTOM + "|"
 
@@ -62,69 +65,80 @@ SHORT_PAUSE = 1.5            # seconds a short reading stays
 
 CURSOR_NEXT = "wipe_cursor_down"     # to a short reading, or to empty
 CURSOR_RETURN = "wipe_cursor_up"     # back to clock and weekday or date
-DIGIT_BLINDS = "digit_blinds"        # registered by ClockDisplay
+DIGIT_WIPE = "digit_wipe"            # registered by ClockDisplay
 SCROLL_DELAY = 0.022         # seconds per step of each effect
 CURSOR_DELAY = 0.04
-BLINDS_DELAY = 0.015
+WIPE_DELAY = 0.03
+COLON_INTERVAL = 1           # seconds the colon is shown, then dark
 
 
 def clock_glyphs():
-    """Custom characters of the clock zone: digits and colon of the clock
-    font in cells of a fixed width, the first digit of the hours as "H0",
-    "H1" and "H2", and the dark column of EDGE."""
-    font = proportional(BITMAP_FONTS[CLOCK_FONT])
-
-    def cell(char, width):
+    """Custom characters of the clock zone, each in a cell of a fixed
+    width: the digits of the clock font at the right of their cells (for
+    the hours; the first one as "H0", "H1" and "H2"), at the left as "M0"
+    to "M9" (for the minutes), the colon and the dark column of EDGE."""
+    def cell(char, width, font_name=CLOCK_FONT, left=False):
+        font = proportional(BITMAP_FONTS[font_name])
         columns = font[ord(char)][:-1]       # luma adds a blank column
-        return [width] + [0] * (width - len(columns)) + columns
+        blank = [0] * (width - len(columns))
+        return [width] + (columns + blank if left else blank + columns)
 
     glyphs = {digit: cell(digit, DIGIT_WIDTH) for digit in "0123456789"}
+    glyphs.update({"M" + digit: cell(digit, DIGIT_WIDTH, left=True)
+                   for digit in "0123456789"})
     glyphs.update({"H" + digit: cell(digit, TENS_WIDTH) for digit in "12"})
     glyphs["H0"] = [TENS_WIDTH] + [0] * TENS_WIDTH       # only shown dark
-    glyphs[":"] = cell(":", COLON_WIDTH)
+    glyphs[":"] = cell(":", COLON_WIDTH, COLON_FONT)
     glyphs["|"] = [1, 0x7f]          # only lit columns hold a dark place
     return glyphs
 
 
+# the pieces of a clock text behind EDGE and the widths of their cells
 CLOCK_SAMPLE = (("H2", TENS_WIDTH), ("8", DIGIT_WIDTH), (":", COLON_WIDTH),
-                ("8", DIGIT_WIDTH), ("8", DIGIT_WIDTH))
+                ("M8", DIGIT_WIDTH), ("M8", DIGIT_WIDTH))
 
 
 def clock_text(digits):
     """`digits` ("HH:MM") as text for the clock zone: a leading zero is
     dark but keeps its width."""
     dark = PHANTOM if digits[0] == "0" else ""
-    return EDGE + dark + "H" + digits
+    return (EDGE + dark + "H" + digits[:3]
+            + "M" + digits[3] + "M" + digits[4])
 
 
 def clock_cells(renderer):
     """Columns (first, end) of the four digits and the colon (in the
     middle) of the clock, aligned left."""
-    text, cells = EDGE, []
-    for piece, width in CLOCK_SAMPLE:
-        text += piece
-        end = renderer.layout(text, LEFT).width
-        cells.append((end - width, end))
+    spacing = renderer.char_spacing
+    start, cells = 1 + spacing, []           # behind EDGE
+    for _, width in CLOCK_SAMPLE:
+        cells.append((start, start + width))
+        start += width + spacing
     return cells
 
 
-def digit_blinds(cells):
-    """ledfx's blinds, played only on the `cells` that differ between the
-    old and the new image."""
+def digit_wipe(cells):
+    """ledfx's wipe from left to right, played only from the first to the
+    last of the `cells` that differ between the old and the new image."""
     def effect(d, old, new, delay):
-        rects = [(a, 0, b, d.H) for a, b in cells]
-        mask = mask_from(d, [
-            r for r in rects
-            if old.crop(r).tobytes() != new.crop(r).tobytes()])
-        for step in blinds(d, old, new, delay):
-            yield Step(blend(old, step.image, mask), step.delay)
+        changed = [(a, b) for a, b in cells
+                   if old.crop((a, 0, b, d.H)).tobytes()
+                   != new.crop((a, 0, b, d.H)).tobytes()]
+        if changed:
+            box = (changed[0][0], 0, changed[-1][1], d.H)
+            area = SimpleNamespace(W=box[2] - box[0], H=d.H)
+            for step in wipe(area, old.crop(box), new.crop(box), delay):
+                frame = old.copy()
+                frame.paste(step.image, box)
+                yield Step(frame, step.delay)
+        yield Step(new, 0)
     return effect
 
 
 def register_effect(name, effect):
     """Make `effect` usable by name in messages (never picked by
     "random")."""
-    EFFECT_INFO[name] = EffectInfo(name, effect, effect, "blinds",
+    EFFECT_INFO[name] = EffectInfo(name, effect, effect, "wipe",
                                    in_random=False)
     EFFECTS[name] = effect
 
@@ -160,7 +174,7 @@ class ClockText:
             return None
         effect, delay = entry, CURSOR_DELAY
         if self._digits is not None:
-            effect, delay = DIGIT_BLINDS, BLINDS_DELAY
+            effect, delay = DIGIT_WIPE, WIPE_DELAY
         self._digits = digits
         return Message(clock_text(digits), effect, pause=0, delay=delay,
                        on_done=on_done)
@@ -185,10 +199,11 @@ class ClockDisplay:
                                        font_name=TEXT_FONT)
         clock_zone = self.animator.zone(CLOCK)
         *hours, colon, tens, units = clock_cells(clock_zone.renderer)
-        register_effect(DIGIT_BLINDS, digit_blinds([*hours, tens, units]))
+        register_effect(DIGIT_WIPE, digit_wipe([*hours, tens, units]))
         self.clock_text = ClockText(now)
         self.animator.set_source(CLOCK, self.clock_text)
-        self.colon = Blink([(colon[0], 0, colon[1], device.height)], now)
+        self.colon = Blink([(colon[0], 0, colon[1], device.height)], now,
+                           COLON_INTERVAL)
         self.animator.set_overlay(CLOCK, self.colon)
 
         self._takeover = None        # Animator of a running replay
@@ -252,7 +267,7 @@ class ClockDisplay:
         one zone takes over until it is done."""
         now = self.clock()
         for zone in self.animator.zones:     # finish a running print or
-            while not zone.done:             # blinds: the zones stand
+            while not zone.done:             # wipe: the zones stand
                 zone.advance(now)            # still during the takeover
         takeover = Animator(self.device, self._text_font, contrast=0,
                             speed=1.0, max_queue=None, clock=self.clock,

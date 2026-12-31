@@ -15,7 +15,7 @@ Click on the image below to watch a demo video:
 
 ## ✨ Features
 
-- Clock with a blinking colon; on a new minute only the changed digits are redrawn
+- Clock with a blinking colon; on a new minute a wipe redraws only the changed digits
 - Weekday or date beside the clock
 - Shows the cached MQTT readings twice per minute: short ones behind a cursor, over-wide ones scrolling
 - Automatic event processing with standardized message structure
@@ -109,7 +109,7 @@ python __init__.py                   # on the display
 python __init__.py --gif clock.gif   # without hardware or MQTT, with sample readings
 ```
 
-- **Clock** (left five modules): luma's CP437 font with every digit in a cell of the same width, blinking colon, a leading zero stays dark but keeps its place. On a new minute only the digits that changed are redrawn, with `blinds`.
+- **Clock** (left five modules): luma's CP437 font with every digit in a cell of the same width, a thin colon that is shown and dark for a second each, a leading zero stays dark but keeps its place. On a new minute a `wipe` from left to right redraws only the digits that changed.
 - **Right three modules**: the weekday (`MO` … `SO`, inverted on Saturday and Sunday) or the date (`31 DEZ`) in the tiny font. They change places only while readings cover the display, so the change itself is never seen; without readings the weekday stays.
 - **Second 10**: the short readings (those that fit the 64 px display in sysfont) are shown on the whole display for 1.5 s each. A cursor wipes from top to bottom (`wipe_cursor_down`) from the clock to the first reading and from each reading to the next; from the last one a cursor wipes back to the clock from bottom to top (`wipe_cursor_up`).
 - **Second 40**: the long readings (those wider than the display). A cursor wipes the display empty from top to bottom, each reading scrolls through completely from right to left, and a cursor brings the clock back from bottom to top. Without long readings the short ones are shown instead, as at second 10.
@@ -187,7 +187,7 @@ Priority messages go before the other waiting messages, in the order they were p
 
 `ClockSource(blink=":")` uses `ledfx.render.hidden(text, chars)`, which you can use in your own messages too: the characters are drawn dark but keep their width, so the rest of the text does not move. Blank columns at the start and the end of a text are cut off, so leading and trailing spaces do not shift it.
 
-An overlay is drawn over a zone on its own schedule, whatever the zone shows or animates below it. `Blink` blanks rectangles of the zone in the second half of every second, so a colon can blink while the text only changes once a minute:
+An overlay is drawn over a zone on its own schedule, whatever the zone shows or animates below it. `Blink` blanks rectangles of the zone in the second half of every second (or, with `interval=1`, in every odd second), so a colon can blink while the text only changes once a minute:
 
 ```python
 from ledfx import Blink
