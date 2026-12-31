@@ -15,7 +15,11 @@ a single character ("°") or a token ("{sun}"); the longest match wins.
 
 A backslash before a custom key shows the key itself ("\\{sun}" -> "{sun}");
 a backslash before anything else is an ordinary character. PHANTOM before
-a character draws it dark but keeps its width (for a blinking colon).
+a character draws it dark but keeps its width (for a blinking colon), also
+at the start or the end of the text.
+
+Blank columns at the start and the end of a text are cut off, so leading
+and trailing spaces do not move it.
 
 Character spacing (Parola's setCharSpacing) is the number of blank columns
 after each character. The luma bitmap fonts are proportional: empty columns
@@ -38,6 +42,7 @@ from .fonts import (BITMAP_FONTS, ParolaFont, load_bitmap_font,
 from .parola_fonts import PAROLA_FONTS
 
 Img = Image.Image
+Span = Tuple[int, int]      # first column, column after the last
 
 LEFT = "left"
 CENTER = "center"
@@ -271,13 +276,15 @@ class TextRenderer:
             parts.append((img, max(0, adv + extra)))
         return parts
 
-    def draw(self, msg: str, min_width: int) -> Img:
-        """Draw text in the selected font onto a wide image."""
+    def draw(self, msg: str, min_width: int,
+             hidden: Optional[List[Span]] = None) -> Img:
+        """Draw text in the selected font onto a wide image. `hidden`
+        collects the columns of the characters drawn dark (PHANTOM)."""
         runs = self._split(msg)
         if any(kind != TEXT for kind, _ in runs) \
                 or "".join(t for _, t in runs) != msg \
                 or self.parola is not None or self.char_spacing != 1:
-            return self._draw_runs(runs, min_width)
+            return self._draw_runs(runs, min_width, hidden)
         return self._draw_plain(msg, min_width)
 
     def _run_columns(self, kind: str, t: str) -> List[int]:
@@ -289,12 +296,21 @@ class TextRenderer:
             return self.custom[t] + [0] * self.char_spacing
         return self._text_columns(t)
 
-    def _draw_runs(self, runs: List[Tuple[str, str]],
-                   min_width: int) -> Img:
+    def _draw_runs(self, runs: List[Tuple[str, str]], min_width: int,
+                   hidden: Optional[List[Span]] = None) -> Img:
         n = self.char_spacing
+        if hidden is None:
+            hidden = []
         if self._column_font:
             cols: List[int] = []
             for kind, t in runs:
+                if kind == HIDDEN:
+                    ink = self._run_columns(
+                        CUSTOM if t in self.custom else TEXT, t)
+                    lit = [i for i, c in enumerate(ink) if c]
+                    if lit:
+                        hidden.append((len(cols) + lit[0],
+                                       len(cols) + lit[-1] + 1))
                 cols += self._run_columns(kind, t)
             img = columns_image(cols, self.H)
             if img.width < min_width:
@@ -303,6 +319,7 @@ class TextRenderer:
                 img = big
             return img
         parts: List[Tuple[Img, int]] = []
+        x = 0
         for kind, t in runs:
             if kind != TEXT and t in self.custom:
                 cols = self.custom[t]
@@ -310,9 +327,16 @@ class TextRenderer:
             else:
                 part = self._pil_parts(t)
             if kind == HIDDEN:              # keep the advance, drop the ink
+                at = x
+                for img, adv in part:
+                    box = img.getbbox()
+                    if box is not None:
+                        hidden.append((at + box[0], at + box[2]))
+                    at += adv
                 part = [(Image.new("1", img.size, 0), adv)
                         for img, adv in part]
             parts += part
+            x += sum(adv for _, adv in part)
         width = max(min_width, sum(a for _, a in parts) + 8)
         big = Image.new("1", (width, self.H), 0)
         x = 0
@@ -350,9 +374,9 @@ class TextRenderer:
     def layout(self, msg: str, align: str = CENTER) -> RenderedText:
         """Place text in a (W, H) image, aligned left, center or right."""
         check_align(align)
-        txt = self.render_wide(msg)
+        txt = self._wide(msg)
         img = self.blank()
-        if txt.getbbox() is None:
+        if txt is None:
             return RenderedText(img, None, 0)
         if align == LEFT:
             x = 0
@@ -370,8 +394,17 @@ class TextRenderer:
 
     def render_wide(self, msg: str) -> Img:
         """Render text at full width (for scrolling)."""
-        big = self.draw(msg, 1)
+        wide = self._wide(msg)
+        return Image.new("1", (1, self.H), 0) if wide is None else wide
+
+    def _wide(self, msg: str) -> Optional[Img]:
+        """The text cut to its first and last column (lit or hidden), or
+        None if it has neither."""
+        hidden: List[Span] = []
+        big = self.draw(msg, 1, hidden)
         box = big.getbbox()
-        if not box:
-            return Image.new("1", (1, self.H), 0)
-        return big.crop((box[0], 0, box[2], self.H))
+        spans = hidden + ([(box[0], box[2])] if box else [])
+        if not spans:
+            return None
+        return big.crop((min(a for a, _ in spans), 0,
+                         max(b for _, b in spans), self.H))

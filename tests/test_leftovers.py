@@ -72,6 +72,22 @@ def test_hidden_with_pil_font_and_custom_key():
     assert cols(a)[x:x + 3] == [7, 5, 7] and cols(b)[x:x + 3] == [0, 0, 0]
 
 
+@pytest.mark.parametrize("text", [":12", "12:", ":"])
+@pytest.mark.parametrize("pil", [False, True], ids=["column", "pil"])
+def test_hidden_at_the_edge_keeps_its_place(text, pil):
+    r = TextRenderer(64, 8)
+    if pil:
+        r.bdf = ImageFont.load_default_imagefont()
+    on, off = r.layout(text), r.layout(hidden(text, ":"))
+    assert (off.width, off.extent) == (on.width, on.extent)
+    seg = TextRenderer(64, 8, "numeric7seg")     # ":" is one column wide
+    assert seg.layout(hidden(":", ":")).extent == seg.layout(":").extent
+    visible = [x for x, c in enumerate(cols(off.image)) if c]
+    assert set(visible) < {x for x, c in enumerate(cols(on.image)) if c}
+    assert [cols(off.image)[x] for x in visible] == \
+        [cols(on.image)[x] for x in visible]         # the rest did not move
+
+
 def test_trailing_phantom_is_ignored():
     r = TextRenderer(64, 8)
     assert r.render("12" + PHANTOM).tobytes() == r.render("12").tobytes()
