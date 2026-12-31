@@ -4,8 +4,8 @@
 # Copyright (C) 2012-2023 Marco Colli (LGPL-2.1-or-later).
 # Ported to Python and modified in 2026; see licenses/parola-notice.txt.
 """A zone loops a playlist. A message posted in between is played next,
-without interrupting the current one; priority=True puts it at the front
-of the queue. on_done callbacks report finished messages and passes.
+without interrupting the current one; priority=True puts it before the
+other waiting messages. on_done callbacks report finished messages and passes.
 
 Run:  python -m ledfx.examples.playlist                  (on the display)
       python -m ledfx.examples.playlist --gif playlist.gif   (without hardware)

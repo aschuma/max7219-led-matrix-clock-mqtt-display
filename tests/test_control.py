@@ -98,6 +98,17 @@ def test_priority_goes_to_the_front():
     assert [m.text for m in anim.zones[0].queue] == ["urgent", "1", "2"]
 
 
+def test_priority_messages_keep_their_order():
+    anim, _, _ = make()
+    anim.post(Message("running", pause=0.1))
+    anim.tick()
+    anim.post(Message("normal"))
+    anim.post(Message("p1"), priority=True)
+    anim.post(Message("p2"), priority=True)
+    anim.tick()
+    assert [m.text for m in anim.zones[0].queue] == ["p1", "p2", "normal"]
+
+
 def test_normal_overflow_never_evicts_priority():
     anim, _, _ = make(max_queue=1)
     for text, priority in [("old", False), ("urgent", True), ("new", False)]:

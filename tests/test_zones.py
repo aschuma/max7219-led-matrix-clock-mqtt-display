@@ -74,6 +74,15 @@ def test_unused_modules_stay_dark():
     assert lit_columns(dev.images[-1]) <= set(range(16, 32))
 
 
+def test_moved_zone_has_no_text_extent():
+    anim, _, _ = make(zones=[(0, 3), (4, 7)])
+    anim.post(Message("Hi"), zone=0)
+    anim.run_until_done()
+    assert anim.get_text_extent(0) is not None
+    anim.set_zone(0, 0, 1)
+    assert anim.get_text_extent(0) is None
+
+
 def test_zone_cannot_move_while_running():
     anim, _, _ = make(zones=[(0, 3), (4, 7)])
     anim.post(Message("Hi", "wipe"), zone=0)

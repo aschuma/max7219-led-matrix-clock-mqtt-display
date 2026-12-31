@@ -31,7 +31,9 @@ How it works:
   `effect_in` starts from it (text A -> text B).
 - A message that arrives while another one runs waits in the zone's
   queue; it never interrupts. When the queue is full, the oldest waiting
-  message is dropped. post(..., priority=True) puts it at the front.
+  message is dropped. post(..., priority=True) puts it before the
+  ordinary messages (behind earlier priority messages); priority messages
+  are never dropped for space.
 - A zone can loop a playlist; posted messages come before its next item.
   When a zone has nothing else to do, it asks its source (e.g. a clock,
   see sources.py) for a new text.
@@ -123,7 +125,11 @@ class Message:
 
     def validate(self) -> None:
         """Raise KeyError for unknown effect names, ValueError for unknown
-        alignment or overflow values."""
+        alignment or overflow values and for negative times."""
+        for name in ("pause", "delay", "delay_in", "delay_out"):
+            value = getattr(self, name)
+            if value is not None and value < 0:
+                raise ValueError(f"{name} must be 0 or more, not {value!r}")
         for name in (self.effect_in, self.effect_out):
             if name is not None and name != "random":
                 resolve_effect(name)
@@ -272,6 +278,7 @@ class Zone:
         self.owns_contrast = (start == 0 and end == all_modules - 1)
         self.renderer = self.renderer.with_width(self.W)
         self.image = self.blank()
+        self.text = None
         self.dirty = True
         self._source_is_stale()
 
@@ -281,18 +288,22 @@ class Zone:
     # -------------------------------------------------------- queue ---
     def enqueue(self, msg: Message, priority: bool = False) -> None:
         restarting = int(self._restart_ends_pass is not None)
-        if priority:
-            self.queue.insert(restarting, msg)
+        if priority:            # behind earlier priority messages
+            self.queue.insert(restarting + self._priority_count, msg)
             self._priority_count += 1
             return
-        if self.drop_duplicates and self.queue and self.queue[-1] == msg:
+        # the message it would follow: the last waiting, else the running
+        before = self.queue[-1] if self.queue else self.message
+        if self.drop_duplicates and before == msg:
             log.info("zone %d: dropped duplicate message %r",
                      self.index, msg.text)
             return
         first_regular = restarting + self._priority_count
         if self.max_queue is not None \
                 and len(self.queue) - first_regular >= self.max_queue:
-            if first_regular == len(self.queue):
+            if first_regular == len(self.queue):      # max_queue is 0
+                log.warning("zone %d: queue full (%d), dropped message %r",
+                            self.index, self.max_queue, msg.text)
                 return
             dropped = self.queue[first_regular]
             del self.queue[first_regular]
@@ -566,6 +577,10 @@ class Animator:
         if image is not None:
             if len(self.zones) != 1:
                 raise ValueError("image= needs exactly one zone")
+            if image.size != (self.zones[0].W, self.H):
+                raise ValueError(f"image= must be {self.zones[0].W}x{self.H}"
+                                 f" pixels, not {image.size[0]}x"
+                                 f"{image.size[1]}")
             self.zones[0].image = image.copy()
         for zone in self.zones:     # nothing shown yet: no need to redraw
             zone.dirty = False
@@ -776,8 +791,9 @@ class Animator:
     def post(self, msg: Union[Message, str], zone: int = 0,
              priority: bool = False) -> None:
         """Queue a message for a zone. Safe to call from any thread.
-        With priority=True it goes to the front of the queue (it still
-        waits for the running message). Raises KeyError for unknown effect
+        With priority=True it goes before the ordinary messages, behind
+        earlier priority messages (it still waits for the running
+        message). Raises KeyError for unknown effect
         names, IndexError for unknown zones, ValueError for zones without
         modules."""
         if isinstance(msg, str):
@@ -805,6 +821,11 @@ class Animator:
                 zone, msg, priority = self._inbox.get_nowait()
             except queue.Empty:
                 return
+            # begin() or set_zone() may have run since the post()
+            if zone >= len(self.zones) or not self.zones[zone].assigned:
+                log.warning("zone %d is gone, dropped message %r", zone,
+                            msg.text)
+                continue
             self.zones[zone].enqueue(msg, priority)
 
     # ------------------------------------------------------ control ---

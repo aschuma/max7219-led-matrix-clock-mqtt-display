@@ -186,6 +186,48 @@ def test_drop_duplicates_option():
     assert list(anim.zones[0].queue) == [m]
 
 
+def test_drop_duplicates_also_compares_with_the_running_message():
+    anim, _, _ = make_animator(drop_duplicates=True)
+    m = Message("same", "print", pause=0.5)
+    anim.post(m)
+    anim.tick()
+    anim.post(m)
+    anim.post(Message("other"))
+    anim.post(m)                                  # not a repeat any more
+    anim.tick()
+    assert [x.text for x in anim.zones[0].queue] == ["other", "same"]
+
+
+def test_max_queue_zero_drops_with_a_warning(caplog):
+    anim, _, _ = make_animator(max_queue=0)
+    anim.post(Message("lost"))
+    anim.tick()
+    assert anim.done
+    assert "dropped message 'lost'" in caplog.text
+
+
+@pytest.mark.parametrize("field", ["pause", "delay", "delay_in",
+                                   "delay_out"])
+def test_negative_times_are_rejected_when_posted(field):
+    anim, _, _ = make_animator()
+    with pytest.raises(ValueError, match=field):
+        anim.post(Message("x", **{field: -0.1}))
+
+
+def test_start_image_must_fit_the_display():
+    from PIL import Image
+    with pytest.raises(ValueError, match="64x8"):
+        make_animator(image=Image.new("1", (10, 3)))
+
+
+def test_message_for_a_zone_that_is_gone_is_dropped(caplog):
+    anim, dev, _ = make_animator(zones=[(0, 3), (4, 7)])
+    anim._inbox.put((1, Message("late"), False))  # posted just before ...
+    anim.zones = anim.zones[:1]                   # ... begin(1) elsewhere
+    anim.tick()
+    assert anim.done and "dropped message 'late'" in caplog.text
+
+
 def test_unknown_effect_is_rejected_when_posted():
     anim, _, _ = make_animator()
     with pytest.raises(KeyError):
