@@ -20,7 +20,7 @@ from __future__ import annotations
 import logging
 import random
 from dataclasses import dataclass, replace
-from typing import Callable, Dict, Optional, Protocol, Set, Tuple
+from typing import Dict, Optional, Protocol, Set, Tuple
 
 from ..timing import BASE_DELAY
 from .base import (Canvas, Effect, Img, Rect, Step, Steps, Surface, blend,
@@ -195,38 +195,6 @@ def run_effect(d: Player, name: str, old: Img, new: Img,
     d.play(get_effect(info.name, exiting)(d, old, new, delay / info.speed))
 
 
-BlockingEffect = Callable[..., None]
-
-
-def blocking(effect: Effect) -> BlockingEffect:
-    """Wrap a generator effect into a function that plays it at once, like
-    the old effect functions did: `blocking(wipe)(d, old, new)`."""
-    name = next((name for name, registered in EFFECTS.items()
-                 if registered is effect), None)
-
-    def run(d: Player, old: Img, new: Img, delay: float = BASE_DELAY) -> None:
-        speed = EFFECT_INFO[name].speed if name is not None else 1.0
-        d.play(effect(d, old, new, delay / speed))
-    run.__name__ = getattr(effect, "__name__", "effect")
-    run.__doc__ = effect.__doc__
-    return run
-
-
-def legacy_dissolve(d: Player, old: Img, new: Img, delay: float = BASE_DELAY,
-                    step: Optional[int] = None) -> None:
-    """dissolve() of the old modules. It is Parola's dissolve now; `step`
-    belonged to the pixel dissolve, so passing it still runs that one
-    (deprecated: call random_dots)."""
-    if step is None:
-        run_effect(d, "dissolve", old, new, delay)
-    else:
-        if "dissolve(step)" not in _warned:
-            _warned.add("dissolve(step)")
-            log.warning("dissolve(step=...) is deprecated, use random_dots")
-        d.play(random_dots(d, old, new, delay / EFFECT_INFO["random_dots"].speed,
-                           step))
-
-
 # Functions for the two-way Parola effects, by name
 opening_cursor = EFFECTS["opening_cursor"]
 closing_cursor = EFFECTS["closing_cursor"]
@@ -244,8 +212,8 @@ push_left, push_right = scroll_left, scroll_right
 push_up, push_down = scroll_up, scroll_down
 
 __all__ = [
-    "ALIASES", "EFFECTS", "BlockingEffect", "Canvas", "Effect", "Img",
-    "Player", "Rect", "Step", "Steps", "Surface", "blend", "blocking",
+    "ALIASES", "EFFECTS", "Canvas", "Effect", "Img",
+    "Player", "Rect", "Step", "Steps", "Surface", "blend",
     "get_effect", "mask_from", "resolve_effect", "run_effect",
     "print_", "wipe", "wipe_right_to_left", "wipe_up", "wipe_down",
     "wipe_cursor", "wipe_cursor_down", "opening", "closing",

@@ -1,5 +1,5 @@
 """Every effect produces pixel-identical frames to the original
-led_effects.py (as it was before the split into ledfx).
+effects script that ledfx grew out of.
 
 tests/data/golden_digests.json holds, per case, the number of steps and a
 SHA-1 over all frames and contrast() calls.
@@ -28,7 +28,7 @@ RENAMED = {
     "push_right": "scroll_right", "push_up": "scroll_up",
     "push_down": "scroll_down",
 }
-# Effects the original led_effects.py did not have ("dissolve" and
+# Effects the original script did not have ("dissolve" and
 # "blinds" mean Parola's effects now), so there is no reference for them.
 NEW_WITHOUT_REFERENCE = {
     "dissolve", "blinds",

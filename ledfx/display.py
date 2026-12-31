@@ -13,7 +13,7 @@ from __future__ import annotations
 import time
 from typing import Iterable, Optional, Sequence
 
-from PIL import Image, ImageFont
+from PIL import Image
 
 from luma.core.device import device as LumaDevice
 
@@ -129,27 +129,3 @@ class Display:
     def render_wide(self, msg: str) -> Img:
         """Render text at full width (for scrolling)."""
         return self.renderer.render_wide(msg)
-
-    # Compatibility with the old Display class from led_effects.py
-    def _draw(self, msg: str, min_width: int) -> Img:
-        return self.renderer.draw(msg, min_width)
-
-    @property
-    def font_name(self) -> str:
-        return self.renderer.font_name
-
-    @property
-    def ttf(self) -> Optional[ImageFont.FreeTypeFont]:
-        return self.renderer.ttf
-
-    @property
-    def bdf(self) -> Optional[ImageFont.ImageFont]:
-        return self.renderer.bdf
-
-    @property
-    def bdf_height(self) -> int:
-        return self.renderer.bdf_height
-
-    @property
-    def ttf_y(self) -> int:
-        return self.renderer.ttf_y

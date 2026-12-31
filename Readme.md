@@ -111,7 +111,7 @@ that is still playing is finished before the next one starts.
 
 ## ✨ Text Effects (`ledfx`)
 
-The `ledfx` package ports text effects from the Arduino library [MD_Parola](https://github.com/MajicDesigns/MD_Parola) to luma (wipe, scroll, diagonal scroll, opening/closing with cursor, grow, slice, mesh, blinds, dissolve, fade, …). `led_effects.py` and `led_effects2.py` are thin wrappers around it that keep the old API and demos.
+The `ledfx` package ports text effects from the Arduino library [MD_Parola](https://github.com/MajicDesigns/MD_Parola) to luma (wipe, scroll, diagonal scroll, opening/closing with cursor, grow, slice, mesh, blinds, dissolve, fade, …).
 
 Run the demo on the display:
 
@@ -277,7 +277,7 @@ python -m ledfx.demo --record out/
 
 #### Blocking playback and recording
 
-`Display` plays effects and returns when they are done. It is what `led_effects.py` offered, for scripts that have nothing else to do meanwhile:
+`Display` plays effects and returns when they are done, for scripts that have nothing else to do meanwhile:
 
 ```python
 from ledfx import Display, display_sequence, display_text, run_effect, scroll_text

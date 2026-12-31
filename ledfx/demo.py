@@ -78,8 +78,7 @@ def _parola_font(spec: str) -> ParolaFont:
         return fonts[name]
     return next(iter(fonts.values()))
 
-def build_parser(default_speed: float, default_mode: str
-                 ) -> argparse.ArgumentParser:
+def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(
         description="Parola-style effects for MAX7219 with luma")
     ap.add_argument("--cascaded", type=int, default=8)
@@ -88,12 +87,12 @@ def build_parser(default_speed: float, default_mode: str
     ap.add_argument("--contrast", type=int, default=16)
     ap.add_argument("--delay", type=float, default=BASE_DELAY,
                     help="Base delay per animation step (seconds)")
-    ap.add_argument("--speed", type=float, default=default_speed,
+    ap.add_argument("--speed", type=float, default=ANIMATION_SPEED,
                     help="Speed: 1.0 normal, 2.0 double, 0.5 half")
     ap.add_argument("--effects", nargs="*", default=None,
                     help="List of effects, default: all. Old names "
                          "(e.g. push_left) still work")
-    ap.add_argument("--mode", choices=MODES, default=default_mode,
+    ap.add_argument("--mode", choices=MODES, default="sequence",
                     help="Demo flow (default: %(default)s)")
     ap.add_argument("--font", choices=sorted(BITMAP_FONTS) +
                     sorted(PAROLA_FONTS), default="cp437",
@@ -257,10 +256,8 @@ def record(args: argparse.Namespace, names: Sequence[str]) -> None:
     run("finale", lambda d: demo_finale(d, args))
 
 
-def main(argv: Optional[List[str]] = None,
-         default_speed: float = ANIMATION_SPEED,
-         default_mode: str = "sequence") -> None:
-    args = build_parser(default_speed, default_mode).parse_args(argv)
+def main(argv: Optional[List[str]] = None) -> None:
+    args = build_parser().parse_args(argv)
 
     if args.check_fonts:
         for path in args.check_fonts:
@@ -283,9 +280,10 @@ def main(argv: Optional[List[str]] = None,
     d = make_display(args, device)
 
     if args.bdf:
-        print(f"Font: {args.bdf} ({d.bdf_height} px high, "
+        bdf_height = d.renderer.bdf_height
+        print(f"Font: {args.bdf} ({bdf_height} px high, "
               f"display: {d.H} px)", file=sys.stderr)
-        if d.bdf_height > d.H:
+        if bdf_height > d.H:
             print("  Warning: the font is taller than the display.",
                   file=sys.stderr)
             if args.skip_tall:

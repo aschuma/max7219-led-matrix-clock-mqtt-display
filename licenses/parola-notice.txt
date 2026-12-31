@@ -78,8 +78,8 @@ Because the `ledfx/` package is derived from LGPL-licensed code, the files in
 2.1 or (at your option) any later version (SPDX: LGPL-2.1-or-later). Each of
 these files carries a header saying so.
 
-The rest of this project (the clock, the MQTT service, `led_effects.py`,
-`led_effects2.py`, the tests and everything else outside `ledfx/`) remains
-under the MIT License in `LICENSE`. That code only uses `ledfx` as a library
+The rest of this project (the clock, the MQTT service, the tests and
+everything else outside `ledfx/`) remains under the MIT License in
+`LICENSE`. That code only uses `ledfx` as a library
 through its public interface, and `ledfx` is shipped as Python source, so
 anyone can modify or replace it, as the LGPL requires.
