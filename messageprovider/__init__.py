@@ -1,9 +1,11 @@
 import json
+import logging
 
 import paho.mqtt.client as mqtt
 
 import ttldict
 
+log = logging.getLogger(__name__)
 
 class MessageProvider:
     
@@ -12,42 +14,60 @@ class MessageProvider:
         self.config = mqtt_config
         self.client = None
     
-    def loop_start(self):
-        def mqtt_on_connect(cl, userdata, flags, rc):
-            cl.subscribe("display/#")
+    def loop_start(self, on_reading=None):
+        def mqtt_on_connect(cl, userdata, flags, reason_code, properties):
+            if reason_code == 0:
+                cl.subscribe("display/#")
+        
+        def mqtt_on_connect_fail(cl, userdata):
+            log.warning("MQTT broker %s:%s is unreachable, trying again",
+                        self.config.mqtt_server['ip_address'],
+                        self.config.mqtt_server['port'])
         
         def mqtt_on_message(cl, userdata, msg):
-            raw = msg.payload.decode("utf-8", "ignore")
-            self.ttl_cache[msg.topic] = json.loads(raw)
+            try:
+                reading = json.loads(msg.payload)
+                if not isinstance(reading, dict):
+                    raise ValueError("expected a JSON object")
+                weight = reading.get("weight")
+                if isinstance(weight, bool) or not isinstance(
+                        weight, (int, float)):
+                    raise ValueError("weight must be a number")
+                self.format_reading(reading)
+                if on_reading is not None:
+                    on_reading(reading)
+            except (TypeError, ValueError, KeyError) as exc:
+                log.warning("Ignoring MQTT reading on %s: %s: %s", msg.topic,
+                            type(exc).__name__, exc)
+                return
+            self.ttl_cache[msg.topic] = reading
         
-        self.client = mqtt.Client()
+        self.client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
         self.client.on_connect = mqtt_on_connect
+        self.client.on_connect_fail = mqtt_on_connect_fail
         self.client.on_message = mqtt_on_message
         self.client.username_pw_set(
             username=self.config.mqtt_server['username'],
             password=self.config.mqtt_server['password'])
-        self.client.connect(
+        # Not connect(): it raises if the broker is unreachable. This way the
+        # network thread connects, and keeps trying until it succeeds.
+        self.client.connect_async(
             self.config.mqtt_server['ip_address'],
             self.config.mqtt_server['port'], 60)
         self.client.loop_start()
     
     def loop_stop(self):
         if self.client is not None:
+            self.client.disconnect()
             self.client.loop_stop()
             self.client = None
     
+    def readings(self):
+        return sorted(self.ttl_cache.values(), key=lambda reading: reading["weight"])
+
     def messages(self):
-        sorted_sensor_json_obj_list = sorted(
-            [pair[1] for pair in self.ttl_cache.items()],
-            key=lambda json_object: json_object["weight"])
-        return [self._format(json_obj) for json_obj in sorted_sensor_json_obj_list]
+        return [self.format_reading(reading) for reading in self.readings()]
 
-    def long_messages(self,limit):  
-        return [m for m in self.messages() if len(m) > limit]
-
-    def short_messages(self,limit):      
-        return [m for m in self.messages() if len(m) <= limit]     
-    
     @staticmethod
-    def _format(json_obj):
-        return ("" + str(json_obj["name"]) + " " + str(json_obj["value"]) + "" + str(json_obj["unit"])).strip()
+    def format_reading(reading):
+        return f'{reading["name"]} {reading["value"]}{reading["unit"]}'.strip()
