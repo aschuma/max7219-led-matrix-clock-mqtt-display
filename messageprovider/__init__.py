@@ -19,6 +19,11 @@ class MessageProvider:
             if reason_code == 0:
                 cl.subscribe("display/#")
         
+        def mqtt_on_connect_fail(cl, userdata):
+            log.warning("MQTT broker %s:%s is unreachable, trying again",
+                        self.config.mqtt_server['ip_address'],
+                        self.config.mqtt_server['port'])
+        
         def mqtt_on_message(cl, userdata, msg):
             try:
                 reading = json.loads(msg.payload)
@@ -39,11 +44,14 @@ class MessageProvider:
         
         self.client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
         self.client.on_connect = mqtt_on_connect
+        self.client.on_connect_fail = mqtt_on_connect_fail
         self.client.on_message = mqtt_on_message
         self.client.username_pw_set(
             username=self.config.mqtt_server['username'],
             password=self.config.mqtt_server['password'])
-        self.client.connect(
+        # Not connect(): it raises if the broker is unreachable. This way the
+        # network thread connects, and keeps trying until it succeeds.
+        self.client.connect_async(
             self.config.mqtt_server['ip_address'],
             self.config.mqtt_server['port'], 60)
         self.client.loop_start()

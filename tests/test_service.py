@@ -1,4 +1,6 @@
 import json
+import socket
+import time
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 
@@ -15,7 +17,7 @@ class FakeMQTT:
     def username_pw_set(self, **kwargs):
         pass
 
-    def connect(self, *args):
+    def connect_async(self, *args):
         pass
 
     def loop_start(self):
@@ -118,3 +120,24 @@ def test_rejected_reading_is_logged_with_topic_and_reason(monkeypatch, caplog):
     provider.loop_start()
     client.publish_to_callback(dict(name="Temp", value=1, unit="", weight="x"))
     assert "display/sensor" in caplog.text and "weight" in caplog.text
+
+
+def test_starts_without_broker_and_connects_once_it_is_there(caplog):
+    with socket.create_server(("127.0.0.1", 0)) as server:
+        address = server.getsockname()       # closed again: refuses
+    provider = MessageProvider(SimpleNamespace(mqtt_server=dict(
+        username="", password="", ip_address=address[0], port=address[1])))
+    provider.loop_start()                    # must not raise
+    try:
+        deadline = time.monotonic() + 10
+        while "unreachable" not in caplog.text:
+            assert time.monotonic() < deadline
+            time.sleep(0.01)
+        with socket.create_server(address) as server:    # the broker is up
+            server.settimeout(10)
+            connection, _ = server.accept()
+            with connection:
+                connection.settimeout(10)
+                assert connection.recv(1) == b"\x10"     # MQTT CONNECT
+    finally:
+        provider.loop_stop()
