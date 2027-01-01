@@ -244,6 +244,8 @@ def record(args: argparse.Namespace, names: Sequence[str]) -> None:
         dev = RecordingDevice(width, 8, clock=clock)
         d = make_display(args, dev, clock=clock, sleep=clock.sleep)
         action(d)
+        if not dev.frames:          # no_effect shows nothing
+            dev.display(d.blank())
         path = os.path.join(args.record, f"{label}.gif")
         save_gif(dev.frames, path, max_level=args.contrast)
         print(f"{path}\t{len(dev.images)} Frames\t{clock.now:.2f} s")

@@ -52,3 +52,9 @@ def test_demo_zones_mode(tmp_path):
     main(["--record", str(tmp_path), "--mode", "zones",
           "--effects", "wipe", "fade"])
     assert os.listdir(tmp_path) == ["zones.gif"]
+
+
+def test_demo_records_an_effect_that_shows_nothing(tmp_path):
+    main(["--effects", "no_effect", "--record", str(tmp_path)])
+    assert (tmp_path / "no_effect.gif").exists()
+    assert (tmp_path / "finale.gif").exists()
