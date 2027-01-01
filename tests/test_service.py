@@ -2,7 +2,7 @@ import json
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 
-from display_runtime import DisplayLoop
+from display_runtime_v1 import DisplayLoop
 from ledfx.recording import FakeClock, RecordingDevice
 from ledfx.render import hidden
 from messageprovider import MessageProvider

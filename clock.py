@@ -21,8 +21,8 @@ otherwise long.
   clock back. Without long readings the short ones are shown instead.
 The cursor is the same effect everywhere (CURSOR).
 
-Run:  python __init__.py                   (on the display)
-      python __init__.py --gif clock.gif   (without hardware or MQTT)
+Run:  python clock.py                   (on the display)
+      python clock.py --gif clock.gif   (without hardware or MQTT)
 """
 import argparse
 import time

@@ -3,7 +3,7 @@ Description=Max7219 led-matrix mqtt display service
 After=network.target
 
 [Service]
-ExecStart=/home/pi/Projects/max7219-led-matrix-clock-mqtt-display/venv/bin/python -u __init__.py
+ExecStart=/home/pi/Projects/max7219-led-matrix-clock-mqtt-display/venv/bin/python -u clock.py
 WorkingDirectory=/home/pi/Projects/max7219-led-matrix-clock-mqtt-display
 StandardOutput=inherit
 StandardError=inherit

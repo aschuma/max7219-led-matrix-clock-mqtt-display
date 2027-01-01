@@ -1,27 +1,14 @@
-import importlib.util
 from datetime import datetime, timedelta
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 from PIL import ImageChops
 
+import clock as main
 from ledfx.effects import EFFECT_INFO, EFFECTS
 from ledfx.recording import FakeClock, RecordingDevice
 from ledfx.render import LEFT, TextRenderer
 
-
-def load_main():
-    """The program in the repo root; pytest.ini keeps pytest itself from
-    importing that __init__.py as a package."""
-    path = Path(__file__).resolve().parents[1] / "__init__.py"
-    spec = importlib.util.spec_from_file_location("main_display", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-main = load_main()
 CLOCK, INFO, ClockDisplay = main.CLOCK, main.INFO, main.ClockDisplay
 clock_cells, clock_text = main.clock_cells, main.clock_text
 
