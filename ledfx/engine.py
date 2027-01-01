@@ -110,6 +110,9 @@ class Message:
     sprite_in, sprite_out:
                 sprites for the "sprite" effect of this message, instead
                 of the zone's (Animator.set_sprite_data)
+    indent:     columns the text is moved to the right from where `align`
+                puts it, e.g. a margin in an inverted zone (not used by
+                text that scrolls through)
     on_done:    called with the message when it is finished (after
                 effect_out, or after the pause without one). Runs inside
                 tick(); exceptions are logged, not raised.
@@ -126,11 +129,12 @@ class Message:
     on_done: Optional[Callable[["Message"], None]] = None
     sprite_in: Optional[Sprite] = None
     sprite_out: Optional[Sprite] = None
+    indent: int = 0
 
     def validate(self) -> None:
         """Raise KeyError for unknown effect names, ValueError for unknown
-        alignment or overflow values and for negative times."""
-        for name in ("pause", "delay", "delay_in", "delay_out"):
+        alignment or overflow values and for negative times or indents."""
+        for name in ("pause", "delay", "delay_in", "delay_out", "indent"):
             value = getattr(self, name)
             if value is not None and value < 0:
                 raise ValueError(f"{name} must be 0 or more, not {value!r}")
@@ -517,7 +521,7 @@ class Zone:
                     msg.delay if msg.delay_in is None else msg.delay_in,
                     self.scroll_spacing)
                 return
-        self.text = self.renderer.layout(msg.text, align)
+        self.text = self.renderer.layout(msg.text, align, msg.indent)
         self._start(State.IN, msg.effect_in, self.text.image)
 
     def _start(self, state: State, effect_name: str, new: Img) -> None:

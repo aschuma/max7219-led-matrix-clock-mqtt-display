@@ -371,8 +371,10 @@ class TextRenderer:
              font=proportional(BITMAP_FONTS[self.font_name]))
         return big
 
-    def layout(self, msg: str, align: str = CENTER) -> RenderedText:
-        """Place text in a (W, H) image, aligned left, center or right."""
+    def layout(self, msg: str, align: str = CENTER,
+               indent: int = 0) -> RenderedText:
+        """Place text in a (W, H) image, aligned left, center or right,
+        then moved `indent` columns to the right."""
         check_align(align)
         txt = self._wide(msg)
         img = self.blank()
@@ -384,6 +386,7 @@ class TextRenderer:
             x = self.W - txt.width
         else:
             x = (self.W - txt.width) // 2
+        x += indent
         img.paste(txt, (x, 0))
         extent = (max(0, x), min(self.W, x + txt.width) - 1)
         return RenderedText(img, extent, txt.width)

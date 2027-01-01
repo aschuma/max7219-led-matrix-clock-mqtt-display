@@ -2,7 +2,7 @@ from datetime import datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
-from PIL import ImageChops
+from PIL import Image, ImageChops
 
 import clock as main
 from ledfx.effects import EFFECT_INFO, EFFECTS
@@ -18,10 +18,10 @@ SHORT, LONG = "Temp 22.5°C", "Kitchen temperature 21.5°C"
 
 
 @pytest.fixture(autouse=True)
-def unregister_digit_wipe():
+def unregister_digit_change():
     yield
-    EFFECT_INFO.pop(main.DIGIT_WIPE, None)
-    EFFECTS.pop(main.DIGIT_WIPE, None)
+    EFFECT_INFO.pop(main.DIGIT_CHANGE, None)
+    EFFECTS.pop(main.DIGIT_CHANGE, None)
 
 
 def make(start, messages=()):
@@ -71,26 +71,41 @@ def test_leading_zero_is_dark_and_no_digit_moves():
     assert nine.crop(rest).tobytes() == nineteen.crop(rest).tobytes()
 
 
-def test_new_minute_wipes_the_changed_digits_from_left_to_right():
+def test_new_minute_scrolls_every_changed_digit_down_at_once():
+    display, device, clock = make(THURSDAY.replace(hour=19, minute=59,
+                                                   second=59,
+                                                   microsecond=400_000))
+    run(display, clock, 1.4)
+    cells = cells_of(display)
+    zone = display.animator.zone(CLOCK)
+    old = zone.renderer.render(clock_text("19:59"), LEFT)
+    new = zone.renderer.render(clock_text("20:00"), LEFT)
+
+    def scrolled(cell, row):
+        """The digit after `row` rows, cut out of new above old."""
+        strip = Image.new("1", (cell[2] - cell[0], 16))
+        strip.paste(new.crop(cell), (0, 0))
+        strip.paste(old.crop(cell), (0, 8))
+        return strip.crop((0, 8 - row, strip.width, 16 - row)).tobytes()
+
+    seen = []
+    for image in device.images:
+        row = next(r for r in range(9) if all(
+            image.crop(cell).tobytes() == scrolled(cell, r)
+            for cell in cells))
+        if row not in seen:
+            seen.append(row)
+    assert seen == list(range(9))
+    assert zone.image.tobytes() == new.tobytes()
+
+
+def test_new_minute_leaves_unchanged_digits_alone():
     display, device, clock = make(THURSDAY.replace(minute=39, second=59,
                                                    microsecond=400_000))
     run(display, clock, 1.4)
-    hours, hour_units, tens, units = cells_of(display)
-    zone = display.animator.zone(CLOCK)
-    old = zone.renderer.render(clock_text("12:39"), LEFT)
-    new = zone.renderer.render(clock_text("12:40"), LEFT)
+    hours, hour_units, _, _ = cells_of(display)
     kept = (hours[0], 0, hour_units[2], 8)   # "12"
-    seen = set()
-    for image in device.images:
-        assert image.crop(kept).tobytes() == old.crop(kept).tobytes()
-        shown = [image.crop(cell).tobytes() for cell in (tens, units)]
-        seen.add(tuple(
-            "old" if digit == old.crop(cell).tobytes()
-            else "new" if digit == new.crop(cell).tobytes() else "partly"
-            for digit, cell in zip(shown, (tens, units))))
-    assert seen == {("old", "old"), ("partly", "old"), ("new", "old"),
-                    ("new", "partly"), ("new", "new")}
-    assert zone.image.tobytes() == new.tobytes()
+    assert len({image.crop(kept).tobytes() for image in device.images}) == 1
 
 
 def rows(image, top, bottom):
@@ -160,7 +175,7 @@ def test_second_40_plays_short_readings_when_no_long_one_is_cached():
 def test_weekday_and_date_use_the_tiny_font():
     display, _, _ = make(THURSDAY.replace(second=20))
     display.tick()
-    tiny = TextRenderer(24, 8, font_name="tiny").render("DO", LEFT)
+    tiny = TextRenderer(24, 8, font_name="tiny").render("DO 31", LEFT)
     assert display.animator.zone(INFO).image.tobytes() == tiny.tobytes()
 
 
@@ -168,8 +183,10 @@ def test_weekday_is_inverted_on_weekends_but_the_date_is_not():
     display, device, clock = make(SATURDAY.replace(second=30), [SHORT])
     display.tick()
     shown = device.images[-1].crop((40, 0, 64, 8))
-    assert lit(ImageChops.logical_xor(
-        shown, info_text(display, "SA"))) == 24 * 8
+    # with a lit column in front of the first letter
+    text = ImageChops.offset(info_text(display, "SA 2"), 1, 0)
+    assert lit(shown.crop((0, 0, 1, 8))) == 8
+    assert lit(ImageChops.logical_xor(shown, text)) == 24 * 8
 
     run(display, clock, 13)          # the replay at :40 has come and gone
     assert device.images[-1].crop((40, 0, 64, 8)).tobytes() == \
@@ -190,7 +207,7 @@ def test_weekday_follows_the_day_without_readings():
                                                    second=50))
     run(display, clock, 21)                  # past the slot at 00:00:10
     assert device.images[-1].crop((40, 0, 64, 8)).tobytes() == \
-        info_text(display, "FR").tobytes()
+        info_text(display, "FR 1").tobytes()
 
 
 def test_sweep_back_to_the_inverted_weekday_starts_from_the_reading():

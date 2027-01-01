@@ -5,10 +5,11 @@ Layout: two zones.
 - Modules 0-4: the clock in luma's CP437 font. The colon
   is shown and dark for a second each (an overlay, the text only changes
   once a minute), a leading zero is dark but keeps its place, and on a
-  new minute a wipe from left to right redraws the digits that changed.
-- Modules 5-7: the weekday (MO ... SO, inverted on Saturday and Sunday) or
-  the date (31 DEZ) in the tiny font. They change places only while
-  readings cover the display, so the change itself is never seen.
+  new minute each digit that changed scrolls down, all at the same time.
+- Modules 5-7: the weekday with the day of the month (DO 31, inverted on
+  Saturday and Sunday) or the date (31 DEZ) in the tiny font. They change
+  places only while readings cover the display, so the change itself is
+  never seen.
 
 Replays: twice a minute the cached MQTT readings are shown on the whole
 display, sorted by weight. A reading is short if it fits the display,
@@ -27,17 +28,17 @@ Run:  python clock.py                   (on the display)
 import argparse
 import time
 from datetime import datetime, timedelta
-from types import SimpleNamespace
 
 from luma.core.legacy.font import proportional
+from PIL import Image
 
 from ledfx import Animator, Blink, Message
-from ledfx.effects import EFFECT_INFO, EFFECTS, EffectInfo, Step, wipe
+from ledfx.effects import EFFECT_INFO, EFFECTS, EffectInfo, Step
 from ledfx.fonts import BITMAP_FONTS
 from ledfx.recording import FakeClock, RecordingDevice, save_gif
 from ledfx.render import LEFT, PHANTOM, TextRenderer
 
-ZONES = [(0, 4), (5, 7)]     # clock: 40 px, weekday, date, readings: 24 px
+ZONES = [(0, 4), (5, 7)]     # clock: 40 px, weekday or date: 24 px
 CLOCK, INFO = 0, 1
 CLOCK_FONT, TEXT_FONT, REST_FONT = "cp437", "sysfont", "tiny"
 # The font's digits are 6 or 7 columns wide. In the clock each one has a
@@ -67,10 +68,10 @@ SHORT_PAUSE = 1.5            # seconds a short reading stays
 # a short reading or to empty, from reading to reading and back to the
 # clock. Any ledfx effect name, e.g. "wipe_cursor_up" or "wipe_cursor".
 CURSOR = "wipe_cursor_down"
-DIGIT_WIPE = "digit_wipe"            # registered by ClockDisplay
+DIGIT_CHANGE = "digit_change"        # registered by ClockDisplay
 SCROLL_DELAY = 0.022         # seconds per step of each effect
 CURSOR_DELAY = 0.04
-WIPE_DELAY = 0.03
+DIGIT_DELAY = 0.06
 COLON_INTERVAL = 1           # seconds the colon is shown, then dark
 
 
@@ -119,20 +120,22 @@ def clock_cells(renderer):
     return cells
 
 
-def digit_wipe(cells):
-    """ledfx's wipe from left to right, played only from the first to the
-    last of the `cells` that differ between the old and the new image."""
+def digit_change(cells):
+    """Scroll down, in each of the `cells` that differ between the old and
+    the new image, all at the same time: the new digit pushes the old one
+    out at the bottom."""
     def effect(d, old, new, delay):
-        changed = [(a, b) for a, b in cells
-                   if old.crop((a, 0, b, d.H)).tobytes()
-                   != new.crop((a, 0, b, d.H)).tobytes()]
-        if changed:
-            box = (changed[0][0], 0, changed[-1][1], d.H)
-            area = SimpleNamespace(W=box[2] - box[0], H=d.H)
-            for step in wipe(area, old.crop(box), new.crop(box), delay):
-                frame = old.copy()
-                frame.paste(step.image, box)
-                yield Step(frame, step.delay)
+        boxes = [(a, 0, b, d.H) for a, b in cells]
+        changed = [(box, old.crop(box), new.crop(box)) for box in boxes
+                   if old.crop(box).tobytes() != new.crop(box).tobytes()]
+        for row in range(1, d.H + 1) if changed else ():
+            frame = old.copy()
+            for box, old_digit, new_digit in changed:
+                cell = Image.new("1", old_digit.size, 0)
+                cell.paste(old_digit, (0, row))
+                cell.paste(new_digit, (0, row - d.H))
+                frame.paste(cell, box)
+            yield Step(frame, delay)
         yield Step(new, 0)
     return effect
 
@@ -140,7 +143,7 @@ def digit_wipe(cells):
 def register_effect(name, effect):
     """Make `effect` usable by name in messages (never picked by
     "random")."""
-    EFFECT_INFO[name] = EffectInfo(name, effect, effect, "wipe",
+    EFFECT_INFO[name] = EffectInfo(name, effect, effect, "scroll",
                                    in_random=False)
     EFFECTS[name] = effect
 
@@ -176,7 +179,7 @@ class ClockText:
             return None
         effect, delay = entry, CURSOR_DELAY
         if self._digits is not None:
-            effect, delay = DIGIT_WIPE, WIPE_DELAY
+            effect, delay = DIGIT_CHANGE, DIGIT_DELAY
         self._digits = digits
         return Message(clock_text(digits), effect, pause=0, delay=delay,
                        on_done=on_done)
@@ -201,7 +204,7 @@ class ClockDisplay:
                                        font_name=TEXT_FONT)
         clock_zone = self.animator.zone(CLOCK)
         *hours, colon, tens, units = clock_cells(clock_zone.renderer)
-        register_effect(DIGIT_WIPE, digit_wipe([*hours, tens, units]))
+        register_effect(DIGIT_CHANGE, digit_change([*hours, tens, units]))
         self.clock_text = ClockText(now)
         self.animator.set_source(CLOCK, self.clock_text)
         self.colon = Blink([(colon[0], 0, colon[1], device.height)], now,
@@ -236,10 +239,13 @@ class ClockDisplay:
         """Show the weekday or the date."""
         t = self.now()
         weekday = not self._show_date
-        text = WEEKDAYS[t.weekday()] if weekday \
+        text = f"{WEEKDAYS[t.weekday()]} {t.day}" if weekday \
             else f"{t.day} {MONTHS[t.month - 1]}"
-        self._set_invert(weekday and t.weekday() >= 5)
-        self._enqueue(Message(text, effect, pause=0, delay=CURSOR_DELAY))
+        invert = weekday and t.weekday() >= 5
+        self._set_invert(invert)
+        # inverted, a lit column in front sets the text off from the edge
+        self._enqueue(Message(text, effect, pause=0, delay=CURSOR_DELAY,
+                              indent=int(invert)))
 
     # -------------------------------------------------------- replays ---
     def _start_replay(self, long_slot):
@@ -269,7 +275,7 @@ class ClockDisplay:
         one zone takes over until it is done."""
         now = self.clock()
         for zone in self.animator.zones:     # finish a running print or
-            while not zone.done:             # wipe: the zones stand
+            while not zone.done:             # digit change: the zones stand
                 zone.advance(now)            # still during the takeover
         takeover = Animator(self.device, self._text_font, contrast=0,
                             speed=1.0, max_queue=None, clock=self.clock,

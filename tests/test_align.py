@@ -166,3 +166,12 @@ def test_overflow_clip_is_default():
     assert len(dev.images) == 1
     assert dev.images[0].tobytes() == TextRenderer(64, 8).render(
         LONG, LEFT).tobytes()
+
+
+def test_indent_moves_the_text_to_the_right():
+    r = TextRenderer(64, 8)
+    plain, moved = r.layout("Hi", LEFT), r.layout("Hi", LEFT, 3)
+    a, b = plain.extent
+    assert moved.extent == (a + 3, b + 3) == cols(moved.image)
+    with pytest.raises(ValueError):
+        Message("Hi", indent=-1).validate()
