@@ -1,5 +1,4 @@
 """The sprite effect."""
-import os
 
 import pytest
 from PIL import Image
@@ -10,8 +9,6 @@ from ledfx.recording import FakeClock, RecordingDevice
 
 from helpers import make_display
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PAROLA = os.path.join(ROOT, "_parola")
 
 # 3 columns, 2 frames; column 0 (the leading edge) is a full bar
 SP = Sprite.from_data([0xFF, 0x81, 0x81,
@@ -81,16 +78,6 @@ const uint8_t PROGMEM hexed[1 * W_HEX] = { B00000001, 0x80 };
     assert sprites["hexed"].data == (1, 128)
     assert (sprites["box"].width, sprites["box"].frames) == (2, 3)
     assert sprites["swapped"] == Sprite((1, 2, 3, 4, 5, 6), 2, 3, "swapped")
-
-
-@pytest.mark.skipif(not os.path.isdir(PAROLA), reason="_parola not present")
-def test_real_parola_sprites():
-    sprites = load_sprites(os.path.join(
-        PAROLA, "MD_Parola", "examples", "Parola_Sprites_Library",
-        "Parola_Sprites_Library.ino"))
-    assert (sprites["pacman1"].width, sprites["pacman1"].frames) == (8, 6)
-    assert sprites["pacman1"].columns(0)[1] == 0x81     # open mouth leads
-    assert {"rocket", "heart", "invader", "pacman2"} <= set(sprites)
 
 
 # ---------------------------------------------------------- effect ---

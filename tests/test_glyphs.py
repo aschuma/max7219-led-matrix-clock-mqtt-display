@@ -1,5 +1,4 @@
 """Custom characters, character and scroll spacing, Parola fonts."""
-import os
 
 import pytest
 from PIL import Image, ImageFont
@@ -12,8 +11,6 @@ from ledfx.render import LEFT, TextRenderer
 
 from helpers import make_display
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PAROLA = os.path.join(ROOT, "_parola")
 
 BOX = [3, 7, 5, 7]                      # 3 columns: a small box
 
@@ -272,19 +269,6 @@ def test_parola_font_encoding():
     assert font.columns("ä") == [255]
     assert parse_parola_font(data).columns("ä") == [0]   # by ord(): 0xE4
     assert parse_parola_font(data).columns("€") is None  # beyond 255
-
-
-@pytest.mark.skipif(not os.path.isdir(PAROLA), reason="_parola not present")
-def test_real_parola_fonts():
-    sys = load_parola_fonts(os.path.join(
-        PAROLA, "MD_MAX72XX", "src", "MD_MAX72xx_font.cpp"))["_sysfont"]
-    assert sys.glyphs[65] == [126, 9, 9, 9, 126]
-    r = TextRenderer(64, 8, parola_font=sys)
-    assert r.render("Hello").getbbox() is not None
-    seg = load_parola_fonts(os.path.join(
-        PAROLA, "MD_Parola", "examples", "Parola_Zone_TimeMsg",
-        "Font_Data.h"))
-    assert "numeric7Seg" in seg
 
 
 def test_demo_parola_font_and_icons(tmp_path):

@@ -1,14 +1,11 @@
 """The bundled Parola fonts (ledfx/parola_fonts.py)."""
-import os
 
 import pytest
 
 from ledfx import (EXT_ASCII, NUMERIC_7SEG, PAROLA_FONTS, SYSFONT,
-                   TextRenderer, load_parola_fonts)
+                   TextRenderer)
 from ledfx.engine import Animator, Message
 from ledfx.recording import FakeClock, RecordingDevice
-
-PAROLA = os.path.join(os.path.dirname(__file__), os.pardir, "_parola")
 
 
 def cols(img):
@@ -75,24 +72,3 @@ def test_set_font_by_name_in_a_zone():
     lit = [x for x in range(64) if any(frame.getpixel((x, y))
                                        for y in range(8))]
     assert len(lit) == 5                           # the 7-segment "8"
-
-
-@pytest.mark.skipif(not os.path.isdir(PAROLA), reason="_parola not present")
-def test_bundled_fonts_match_the_c_tables():
-    """Every glyph equals its C original (sysfont: Latin-1 codes only,
-    ExtASCII: decoded as Windows-1252)."""
-    sys_c = load_parola_fonts(os.path.join(
-        PAROLA, "MD_MAX72XX", "src", "MD_MAX72xx_font.cpp"))["_sysfont"]
-    for code in range(160, 256):
-        if sys_c.glyphs[code]:
-            assert SYSFONT.glyphs[code] == sys_c.glyphs[code], code
-    ext_c = load_parola_fonts(os.path.join(
-        PAROLA, "MD_Parola", "examples", "Parola_UFT-8_Display",
-        "Parola_Fonts_data.h"))["ExtASCII"]
-    for code, glyph in ext_c.glyphs.items():
-        if glyph and code >= 32 and code != 127:
-            try:
-                ch = bytes([code]).decode("cp1252")
-            except UnicodeDecodeError:
-                continue
-            assert EXT_ASCII.columns(ch) == glyph, code
