@@ -1,8 +1,9 @@
+import random
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
-from PIL import Image, ImageChops
+from PIL import Image
 
 import clock as main
 from ledfx.effects import EFFECT_INFO, EFFECTS
@@ -179,14 +180,11 @@ def test_weekday_and_date_use_the_tiny_font():
     assert display.animator.zone(INFO).image.tobytes() == tiny.tobytes()
 
 
-def test_weekday_is_inverted_on_weekends_but_the_date_is_not():
+def test_weekday_and_date_look_the_same_on_weekends():
     display, device, clock = make(SATURDAY.replace(second=30), [SHORT])
     display.tick()
-    shown = device.images[-1].crop((40, 0, 64, 8))
-    # with a lit column in front of the first letter
-    text = ImageChops.offset(info_text(display, "SA 2"), 1, 0)
-    assert lit(shown.crop((0, 0, 1, 8))) == 8
-    assert lit(ImageChops.logical_xor(shown, text)) == 24 * 8
+    assert device.images[-1].crop((40, 0, 64, 8)).tobytes() == \
+        info_text(display, "SA 2").tobytes()
 
     run(display, clock, 13)          # the replay at :40 has come and gone
     assert device.images[-1].crop((40, 0, 64, 8)).tobytes() == \
@@ -210,15 +208,48 @@ def test_weekday_follows_the_day_without_readings():
         info_text(display, "FR 1").tobytes()
 
 
-def test_sweep_back_to_the_inverted_weekday_starts_from_the_reading():
+def test_sweep_back_to_the_weekday_starts_from_the_reading():
     display, device, clock = make(
         SATURDAY.replace(second=39, microsecond=500_000), [SHORT])
     display._show_date = True                # the replay returns to "SA"
     run(display, clock, lambda: display._takeover is not None)
     run(display, clock, lambda: display._takeover is None)
-    assert display.animator.get_invert(INFO)
     reading = display._text_font.render(SHORT)
     assert rows(device.images[-1], 1, 8) == rows(reading, 1, 8)
+
+
+@pytest.mark.parametrize("name", sorted(
+    set(EFFECTS) - {"no_effect", "slice"}) + ["random"])
+def test_any_effect_can_be_set_for_transitions_and_digits(name, monkeypatch):
+    random.seed(0)       # "random" must not pick the slow "slice" here
+    monkeypatch.setattr(main, "TRANSITION_EFFECT", name)
+    monkeypatch.setattr(main, "DIGIT_EFFECT", name)
+    display, device, clock = make(THURSDAY.replace(second=5), [SHORT])
+    run(display, clock, 75)                  # a replay and a new minute
+    reading = display._text_font.render(SHORT).tobytes()
+    assert reading in [image.tobytes() for image in device.images]
+    zone = display.animator.zone(CLOCK)
+    expected = zone.renderer.render(clock_text("12:01"), LEFT)
+    for cell in cells_of(display):
+        assert zone.image.crop(cell).tobytes() == \
+            expected.crop(cell).tobytes()
+
+
+@pytest.mark.parametrize("setting", ["TRANSITION_EFFECT", "DIGIT_EFFECT"])
+def test_unknown_effect_fails_at_the_start(setting, monkeypatch):
+    monkeypatch.setattr(main, setting, "wipe_dwon")
+    with pytest.raises(KeyError, match="wipe_dwon"):
+        make(THURSDAY)
+
+
+@pytest.mark.parametrize("font", ["cp437", "lcd", "sinclair", "speccy",
+                                  "tiny"])
+def test_clock_fonts(font, monkeypatch):
+    monkeypatch.setattr(main, "CLOCK_FONT", font)
+    display, _, _ = make(THURSDAY.replace(second=20))
+    display.tick()
+    image = display.animator.zone(CLOCK).image
+    assert all(image.crop(cell).getbbox() for cell in cells_of(display))
 
 
 def test_clock_position_in_its_zone():
