@@ -33,7 +33,7 @@ from datetime import datetime, timedelta
 from luma.core.legacy.font import proportional
 from PIL import Image
 
-from ledfx import Animator, Blink, Message
+from ledfx import ICONS, Animator, Blink, Message
 from ledfx.effects import EFFECT_INFO, EFFECTS, EffectInfo, Step
 from ledfx.fonts import BITMAP_FONTS
 from ledfx.recording import FakeClock, RecordingDevice, save_gif
@@ -252,6 +252,9 @@ class ClockDisplay:
         self.animator.set_alignment(INFO, LEFT)
         self._text_font = TextRenderer(device.width, device.height,
                                        font_name=TEXT_FONT)
+        for token, glyph in ICONS.items():   # "{sun}" in a reading
+            if token != "°":                 # the font has its own
+                self._text_font.add_char(token, glyph)
         clock_zone = self.animator.zone(CLOCK)
         *hours, colon, tens, units = clock_cells(clock_zone.renderer)
         register_effect(DIGIT_CHANGE, digit_change([*hours, tens, units]))

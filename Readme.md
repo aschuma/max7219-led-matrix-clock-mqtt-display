@@ -56,6 +56,24 @@ Publish your events to any topic below `display/`, for example `display/livingro
 
 This example is displayed as `Temperature 22.5°C`. Events that do not follow the format are ignored.
 
+### Icons
+
+Write the name of an icon in braces to show it, in `name`, `value` or `unit`. For example, the name `{temp}` with the value `21.5` and the unit `°C` shows a thermometer and `21.5°C`.
+
+| Icon | Shows | Example |
+|------|-------|---------|
+| `{temp}` | Thermometer | `{temp} 21.5°C` |
+| `{range}` | Triangles pointing up and down, for a range | `{temp}{range} 12-24°C` |
+| `{dust}` | Factory with smoke, for fine dust | `{dust} PM10 18` |
+| `{train}` | Train | `{train} S1 14:32` |
+| `{soccer}` | Football | `{soccer} BVB 2:1` |
+| `{school}` | Calendar page with an exclamation mark, for timetable changes | `{school} 3. Std frei` |
+| `{sun}` `{cloud}` `{rain}` `{snow}` | Weather | `{rain} 80%` |
+| `{up}` `{down}` `{left}` `{right}` | Arrows | `{up} 3%` |
+| `{wifi}` `{bell}` `{heart}` `{mqtt}` | Symbols | `{bell} 07:30` |
+
+The icons are drawn in [ledfx/glyphs.py](ledfx/glyphs.py), where you can add your own.
+
 ## 🔧 Hardware Requirements
 
 - Raspberry Pi (any model with GPIO pins)

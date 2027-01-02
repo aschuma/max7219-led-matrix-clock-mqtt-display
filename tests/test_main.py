@@ -6,6 +6,7 @@ import pytest
 from PIL import Image
 
 import clock as main
+from ledfx import ICONS
 from ledfx.effects import EFFECT_INFO, EFFECTS
 from ledfx.recording import FakeClock, RecordingDevice
 from ledfx.render import LEFT, TextRenderer
@@ -250,6 +251,31 @@ def test_clock_fonts(font, monkeypatch):
     display.tick()
     image = display.animator.zone(CLOCK).image
     assert all(image.crop(cell).getbbox() for cell in cells_of(display))
+
+
+@pytest.mark.parametrize("token", sorted(set(ICONS) - {"°"}))
+def test_readings_show_icons(token):
+    display, device, clock = make(THURSDAY.replace(second=9), [token + " 21"])
+    plain = TextRenderer(64, 8, font_name=main.TEXT_FONT)
+    plain.add_char(token, ICONS[token])
+    run(display, clock, 5)
+    assert plain.render(token + " 21").tobytes() in [
+        image.tobytes() for image in device.images]
+
+
+def test_degree_sign_is_the_one_of_the_font():
+    display, _, _ = make(THURSDAY)
+    plain = TextRenderer(64, 8, font_name=main.TEXT_FONT)
+    assert display._text_font.render("21°").tobytes() == \
+        plain.render("21°").tobytes()
+
+
+@pytest.mark.parametrize("text", [
+    "{temp} 21.5°C", "{temp}{range} 12-24°C", "{dust} PM10 18",
+    "{train} S1 14:32", "{soccer} BVB 2:1", "{school} 3. Std frei"])
+def test_icon_examples_of_the_readme_fit(text):
+    display, _, _ = make(THURSDAY)
+    assert display._text_font.layout(text).fits
 
 
 def test_clock_position_in_its_zone():
