@@ -71,6 +71,7 @@ Write the name of an icon in braces to show it, in `name`, `value` or `unit`. Fo
 | `{sun}` `{cloud}` `{rain}` `{snow}` | Weather | `{rain} 80%` |
 | `{up}` `{down}` `{left}` `{right}` | Arrows | `{up} 3%` |
 | `{wifi}` `{bell}` `{heart}` `{mqtt}` | Symbols | `{bell} 07:30` |
+| `{pi}` | Greek letter π | `{pi} 3.14159` |
 
 The icons are drawn in [ledfx/glyphs.py](ledfx/glyphs.py), where you can add your own.
 

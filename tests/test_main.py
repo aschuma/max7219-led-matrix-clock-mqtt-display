@@ -263,16 +263,29 @@ def test_readings_show_icons(token):
         image.tobytes() for image in device.images]
 
 
-def test_degree_sign_is_the_one_of_the_font():
+@pytest.mark.parametrize("font", ["tiny", "lcd", "sinclair", "speccy"])
+def test_degree_sign_is_an_icon_if_the_font_has_none(font, monkeypatch):
+    monkeypatch.setattr(main, "TEXT_FONT", font)
     display, _, _ = make(THURSDAY)
-    plain = TextRenderer(64, 8, font_name=main.TEXT_FONT)
+    plain = TextRenderer(64, 8, font_name=font)
+    plain.add_char("°", ICONS["°"])
+    assert display._text_font.render("21°").tobytes() == \
+        plain.render("21°").tobytes()
+
+
+@pytest.mark.parametrize("font", ["sysfont", "extascii", "cp437"])
+def test_degree_sign_is_the_one_of_the_font(font, monkeypatch):
+    monkeypatch.setattr(main, "TEXT_FONT", font)
+    display, _, _ = make(THURSDAY)
+    plain = TextRenderer(64, 8, font_name=font)
     assert display._text_font.render("21°").tobytes() == \
         plain.render("21°").tobytes()
 
 
 @pytest.mark.parametrize("text", [
     "{temp} 21.5°C", "{temp}{range} 12-24°C", "{dust} PM10 18",
-    "{train} S1 14:32", "{soccer} BVB 2:1", "{school} 3. Std frei"])
+    "{train} S1 14:32", "{soccer} BVB 2:1", "{school} 3. Std frei",
+    "{pi} 3.14159"])
 def test_icon_examples_of_the_readme_fit(text):
     display, _, _ = make(THURSDAY)
     assert display._text_font.layout(text).fits

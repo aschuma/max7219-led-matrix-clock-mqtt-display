@@ -51,10 +51,11 @@ CLOCK_FONT = "cp437"
 # and do not have to scroll.
 #   "sysfont"      narrow, with umlauts, ß, ° and € (Parola)
 #   "extascii"     like sysfont, but wider lowercase letters (Parola)
-#   "tiny"         narrowest, only 5 rows high; ä is shown as ae, ° as ?
-#   "lcd", "sinclair", "speccy"    wider; ä is shown as ae, ° as ?
+#   "tiny"         narrowest, only 5 rows high; ä is shown as ae
+#   "lcd", "sinclair", "speccy"    wider; ä is shown as ae
 #   "cp437"        widest and bold, with umlauts and °
 # "numeric7seg" is for digits only, it has hardly any letters.
+# ° and the icons (see Readme.md) work with every font.
 TEXT_FONT = "sysfont"
 # Weekday and date. Keep "tiny": in the other fonts texts like "30 NOV" are
 # too wide for the 24 columns of this zone and would be cut off, and
@@ -252,9 +253,13 @@ class ClockDisplay:
         self.animator.set_alignment(INFO, LEFT)
         self._text_font = TextRenderer(device.width, device.height,
                                        font_name=TEXT_FONT)
-        for token, glyph in ICONS.items():   # "{sun}" in a reading
-            if token != "°":                 # the font has its own
-                self._text_font.add_char(token, glyph)
+        # icons in readings, e.g. "{sun}"; "°" only if the font has none
+        font = self._text_font
+        has_degree = (font.render("°").tobytes()
+                      != font.render("?").tobytes())
+        for token, glyph in ICONS.items():
+            if token != "°" or not has_degree:
+                font.add_char(token, glyph)
         clock_zone = self.animator.zone(CLOCK)
         *hours, colon, tens, units = clock_cells(clock_zone.renderer)
         register_effect(DIGIT_CHANGE, digit_change([*hours, tens, units]))

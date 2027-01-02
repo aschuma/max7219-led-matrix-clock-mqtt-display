@@ -151,7 +151,7 @@ Custom characters and icons work with every font. A key is a single character or
 from ledfx import ICONS, from_art
 
 # {sun} {cloud} {rain} {snow} {up} {down} {left} {right} {wifi} {bell} {heart} {mqtt}
-# {temp} {range} {dust} {train} {soccer} {school} °
+# {temp} {range} {dust} {train} {soccer} {school} {pi} °
 anim.add_chars(ICONS)
 anim.add_char("{box}", from_art("###", "#.#", "###"))
 anim.post(Message("{sun} 21°"), zone=1)

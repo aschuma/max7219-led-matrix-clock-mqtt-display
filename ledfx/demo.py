@@ -116,7 +116,7 @@ def build_parser() -> argparse.ArgumentParser:
                     help="Enable the starter icons: {sun}, {cloud}, {rain}, "
                          "{snow}, {up}, {down}, {left}, {right}, {wifi}, "
                          "{bell}, {heart}, {mqtt}, {temp}, {range}, {dust}, "
-                         "{train}, {soccer}, {school} and °")
+                         "{train}, {soccer}, {school}, {pi} and °")
     ap.add_argument("--sprite", default="arrow", metavar="NAME|FILE:NAME",
                     help="Sprite for the 'sprite' effect: one of "
                          "arrow, chevrons, walker, or a table from a Parola "
