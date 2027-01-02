@@ -6,10 +6,9 @@ Layout: two zones.
   is shown and dark for a second each (an overlay, the text only changes
   once a minute), a leading zero is dark but keeps its place, and on a
   new minute each digit that changed scrolls down, all at the same time.
-- Modules 5-7: the weekday with the day of the month (DO 31, inverted on
-  Saturday and Sunday) or the date (31 DEZ) in the tiny font. They change
-  places only while readings cover the display, so the change itself is
-  never seen.
+- Modules 5-7: the weekday with the day of the month (DO 31) or the date
+  (31 DEZ) in the tiny font. They change places only while readings cover
+  the display, so the change itself is never seen.
 
 Replays: twice a minute the cached MQTT readings are shown on the whole
 display, sorted by weight. A reading is short if it fits the display,
@@ -20,7 +19,9 @@ otherwise long.
 - At second 40 the long readings: a cursor wipes the display empty, each
   reading scrolls through from right to left, and a cursor brings the
   clock back. Without long readings the short ones are shown instead.
-The cursor is the same effect everywhere (CURSOR).
+The cursor is only the default: TRANSITION_EFFECT sets the effect of all
+these changes. Effects, fonts and timing, with their possible values, are
+at the top of this file, under "settings".
 
 Run:  python clock.py                   (on the display)
       python clock.py --gif clock.gif   (without hardware or MQTT)
@@ -38,9 +39,74 @@ from ledfx.fonts import BITMAP_FONTS
 from ledfx.recording import FakeClock, RecordingDevice, save_gif
 from ledfx.render import LEFT, PHANTOM, TextRenderer
 
+# ======================================================== settings ======
+# Change the look and the timing of the clock here. MQTT is set up in
+# config.py.
+
+# --- Fonts ---
+# Time. One of luma's fonts: "cp437" (bold), "lcd", "sinclair", "speccy"
+# or "tiny" (thin). The Parola fonts below do not work here.
+CLOCK_FONT = "cp437"
+# MQTT readings. The narrower the font, the more readings fit the display
+# and do not have to scroll.
+#   "sysfont"      narrow, with umlauts, ß, ° and € (Parola)
+#   "extascii"     like sysfont, but wider lowercase letters (Parola)
+#   "tiny"         narrowest, only 5 rows high; ä is shown as ae, ° as ?
+#   "lcd", "sinclair", "speccy"    wider; ä is shown as ae, ° as ?
+#   "cp437"        widest and bold, with umlauts and °
+# "numeric7seg" is for digits only, it has hardly any letters.
+TEXT_FONT = "sysfont"
+# Weekday and date. Keep "tiny": in the other fonts texts like "30 NOV" are
+# too wide for the 24 columns of this zone and would be cut off, and
+# "numeric7seg" lacks the letters.
+DATE_FONT = "tiny"
+
+# --- Transition ---
+# The effect of every change on the whole display: from the clock to a
+# short reading or to the empty display before the long ones, from reading
+# to reading, and back to the clock. Possible values:
+#   cursor     "wipe_cursor_down", "wipe_cursor_up", "wipe_cursor",
+#              "opening_cursor", "closing_cursor"
+#   wipe       "wipe", "wipe_rl", "wipe_up", "wipe_down"
+#   open/close "opening", "closing"
+#   scroll     "scroll_left", "scroll_right", "scroll_up", "scroll_down",
+#              "scroll_up_left", "scroll_up_right", "scroll_down_left",
+#              "scroll_down_right"
+#   grow       "grow_up", "grow_down"
+#   patterns   "mesh", "checker", "blinds", "interlace", "dissolve",
+#              "random_dots", "fade"
+#   other      "print" (no animation), "random" (another one every time)
+# Do not use "no_effect" (the readings would never be shown) or "slice"
+# (so slow that a replay may take half a minute; "random" can pick it).
+# See them all:  python -m ledfx.demo
+TRANSITION_EFFECT = "wipe_cursor_down"
+# Seconds per step. Effects that move sideways need up to 64 steps, those
+# that move up or down about 8: use a smaller value for "wipe", e.g. 0.015.
+TRANSITION_DELAY = 0.04
+
+# --- New minute ---
+# "digit_change" scrolls down only the digits that changed. Any effect
+# listed above works too, but moves the whole time.
+DIGIT_EFFECT = "digit_change"
+DIGIT_DELAY = 0.06           # seconds per step
+
+# --- Timing ---
+SHORT_SECOND = 10            # short readings at second 10 and ...
+REPLAY_INTERVAL = 30         # ... long ones 30 seconds later, at 40. Keep
+                             # 30: with 60 the long ones are never shown
+SHORT_PAUSE = 1.5            # seconds a short reading stays
+SCROLL_DELAY = 0.022         # seconds per column a long reading scrolls
+COLON_INTERVAL = 1           # seconds the colon is shown, then dark
+
+# --- Names of the days and months ---
+# At most 2 and 3 letters; "Ä" is the only umlaut available.
+WEEKDAYS = ("MO", "DI", "MI", "DO", "FR", "SA", "SO")
+MONTHS = ("JAN", "FEB", "MÄR", "APR", "MAI", "JUN",
+          "JUL", "AUG", "SEP", "OKT", "NOV", "DEZ")
+
+# ========================================================== layout ======
 ZONES = [(0, 4), (5, 7)]     # clock: 40 px, weekday or date: 24 px
 CLOCK, INFO = 0, 1
-CLOCK_FONT, TEXT_FONT, REST_FONT = "cp437", "sysfont", "tiny"
 # The font's digits are 6 or 7 columns wide. In the clock each one has a
 # cell of 7 columns, so the digits never move: the hours sit at the right
 # of their cells and the minutes at the left, which leaves one blank
@@ -54,25 +120,9 @@ COLON_FONT = "tiny"
 # columns at the edge of a text do not count.
 EDGE = PHANTOM + "|"
 
-WEEKDAYS = ("MO", "DI", "MI", "DO", "FR", "SA", "SO")
-MONTHS = ("JAN", "FEB", "MÄR", "APR", "MAI", "JUN",
-          "JUL", "AUG", "SEP", "OKT", "NOV", "DEZ")
 # The tiny font has no umlauts: its "A" plus two dots on the top row
 TINY_A_UMLAUT = [3, 0x3d, 0x0a, 0x3d]
-
-REPLAY_INTERVAL = 30         # seconds between replays
-SHORT_SECOND = 10            # short readings at :10, long ones at :40
-SHORT_PAUSE = 1.5            # seconds a short reading stays
-
-# The one effect of every change on the whole display: from the clock to
-# a short reading or to empty, from reading to reading and back to the
-# clock. Any ledfx effect name, e.g. "wipe_cursor_up" or "wipe_cursor".
-CURSOR = "wipe_cursor_down"
 DIGIT_CHANGE = "digit_change"        # registered by ClockDisplay
-SCROLL_DELAY = 0.022         # seconds per step of each effect
-CURSOR_DELAY = 0.04
-DIGIT_DELAY = 0.06
-COLON_INTERVAL = 1           # seconds the colon is shown, then dark
 
 
 def clock_glyphs():
@@ -165,9 +215,9 @@ class ClockText:
 
     def reappear(self, on_done):
         """The clock was off the display: the message that brings it back
-        with the CURSOR effect."""
+        with the TRANSITION_EFFECT."""
         self._digits = None
-        return self._message(CURSOR, on_done)
+        return self._message(TRANSITION_EFFECT, on_done)
 
     def __call__(self):
         return self._message("print")
@@ -177,9 +227,9 @@ class ClockText:
         digits = self._asked.strftime("%H:%M")
         if digits == self._digits:
             return None
-        effect, delay = entry, CURSOR_DELAY
+        effect, delay = entry, TRANSITION_DELAY
         if self._digits is not None:
-            effect, delay = DIGIT_CHANGE, DIGIT_DELAY
+            effect, delay = DIGIT_EFFECT, DIGIT_DELAY
         self._digits = digits
         return Message(clock_text(digits), effect, pause=0, delay=delay,
                        on_done=on_done)
@@ -197,7 +247,7 @@ class ClockDisplay:
         self.animator.set_font(CLOCK, CLOCK_FONT)
         self.animator.add_chars(clock_glyphs(), z=CLOCK)
         self.animator.set_alignment(CLOCK, LEFT)
-        self.animator.set_font(INFO, REST_FONT)
+        self.animator.set_font(INFO, DATE_FONT)
         self.animator.add_char("Ä", TINY_A_UMLAUT, z=INFO)
         self.animator.set_alignment(INFO, LEFT)
         self._text_font = TextRenderer(device.width, device.height,
@@ -205,6 +255,8 @@ class ClockDisplay:
         clock_zone = self.animator.zone(CLOCK)
         *hours, colon, tens, units = clock_cells(clock_zone.renderer)
         register_effect(DIGIT_CHANGE, digit_change([*hours, tens, units]))
+        for effect in (TRANSITION_EFFECT, DIGIT_EFFECT):
+            Message("", effect).validate()   # a typo fails now, not later
         self.clock_text = ClockText(now)
         self.animator.set_source(CLOCK, self.clock_text)
         self.colon = Blink([(colon[0], 0, colon[1], device.height)], now,
@@ -227,25 +279,12 @@ class ClockDisplay:
         message.validate()
         self.animator.zone(zone).enqueue(message)
 
-    def _set_invert(self, invert):
-        """Invert the right zone from now on, without changing what it
-        shows at this moment."""
-        zone = self.animator.zone(INFO)
-        if invert != zone.look.invert:
-            zone.image = zone.image.point(lambda p: 0 if p else 255)
-            self.animator.set_invert(INFO, invert)
-
     def _rest(self, effect):
         """Show the weekday or the date."""
         t = self.now()
-        weekday = not self._show_date
-        text = f"{WEEKDAYS[t.weekday()]} {t.day}" if weekday \
-            else f"{t.day} {MONTHS[t.month - 1]}"
-        invert = weekday and t.weekday() >= 5
-        self._set_invert(invert)
-        # inverted, a lit column in front sets the text off from the edge
-        self._enqueue(Message(text, effect, pause=0, delay=CURSOR_DELAY,
-                              indent=int(invert)))
+        text = f"{t.day} {MONTHS[t.month - 1]}" if self._show_date \
+            else f"{WEEKDAYS[t.weekday()]} {t.day}"
+        self._enqueue(Message(text, effect, pause=0, delay=TRANSITION_DELAY))
 
     # -------------------------------------------------------- replays ---
     def _start_replay(self, long_slot):
@@ -257,14 +296,15 @@ class ClockDisplay:
         if long_slot and long:
             # empty the display, then each text scrolls in and out again
             self._start_takeover(
-                [Message("", CURSOR, pause=0, delay=CURSOR_DELAY)]
+                [Message("", TRANSITION_EFFECT, pause=0,
+                         delay=TRANSITION_DELAY)]
                 + [Message(text, "scroll_left", "scroll_left", pause=0,
                            delay=SCROLL_DELAY, overflow="scroll")
                    for text in long])
         elif short:
             self._start_takeover(
-                [Message(text, CURSOR, pause=SHORT_PAUSE,
-                         delay=CURSOR_DELAY) for text in short])
+                [Message(text, TRANSITION_EFFECT, pause=SHORT_PAUSE,
+                         delay=TRANSITION_DELAY) for text in short])
         else:
             self._replaying = False
             self._rest("print")              # the same text, or a new day
@@ -290,7 +330,6 @@ class ClockDisplay:
         there before."""
         last = self._takeover.frame()
         self._takeover = None
-        self.animator.set_invert(INFO, False)
         for zone in self.animator.zones:
             zone.image = last.crop((zone.x0, 0, zone.x0 + zone.W, zone.H))
         # the colon rests while the wipe replaces what is in its place
@@ -299,7 +338,7 @@ class ClockDisplay:
         self._enqueue(self.clock_text.reappear(self._clock_is_back), CLOCK)
         self._replaying = False
         self._show_date = not self._show_date
-        self._rest(CURSOR)
+        self._rest(TRANSITION_EFFECT)
 
     def _clock_is_back(self, _message):
         self.colon.enabled = True

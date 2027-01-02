@@ -15,7 +15,7 @@ Click on the image below to watch a demo video:
 
 ## 🕐 What It Shows
 
-Most of the time you see the clock, with the weekday and day (`FR 1`) or the date (`1 JAN`) beside it. On Saturday and Sunday the weekday is shown inverted. Twice a minute the clock makes room for the MQTT events received recently. They come in two classes, and the display sorts them by itself:
+Most of the time you see the clock, with the weekday and day (`FR 1`) or the date (`1 JAN`) beside it. Twice a minute the clock makes room for the MQTT events received recently. They come in two classes, and the display sorts them by itself:
 
 | Class | When | How |
 |-------|------|-----|
@@ -122,6 +122,7 @@ python clock.py --gif clock.gif
 
 The text effects, fonts and animations come from `ledfx`, a package in this repository that you can also use without the clock. If you want to change the clock or build your own display project, these are good starting points:
 
+- [clock.py](clock.py): the clock; its effects, fonts and timing are set at the top of the file, with the possible values
 - [ledfx/Readme.md](ledfx/Readme.md): the documentation of the package
 - [ledfx/demo.py](ledfx/demo.py): a demo program that plays the effects
 - [ledfx/examples](ledfx/examples): short sample programs, one per feature
